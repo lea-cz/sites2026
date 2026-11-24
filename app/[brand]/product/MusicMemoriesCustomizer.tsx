@@ -446,6 +446,14 @@ export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [
   useEffect(() => {
     if (!interacted && JSON.stringify([songTitle, artist, memory, names, centerColor, size, frameType, frameColor]) !== startValues.current) setInteracted(true)
   }, [interacted, songTitle, artist, memory, names, centerColor, size, frameType, frameColor])
+
+  // Desktop, on the regular product page: no panel, so no first step — the two
+  // tabs are on the page from the start (no Back), and the live preview starts
+  // with the shopper's first change in either tab (choosing a tab alone doesn't count)
+  const desktopSteps = !inlineSteps && !isMobile
+  useEffect(() => {
+    if (desktopSteps && phase === 'default' && interacted) setPhase('flow')
+  }, [desktopSteps, phase, interacted])
   const centerHex = CENTER_COLORS.find(c => c.value === centerColor)?.hex ?? CENTER_COLORS[0].hex
 
   // Pricing (ported from getDisplayPrice): canvas price at size + frame premium.
@@ -759,7 +767,8 @@ export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [
       {centerColorField}
     </>
   )
-  const mmPersonalizeInner = personalizeFields(false)
+  // Desktop opens straight on the tabs, so Autofill moves into Personalize there
+  const mmPersonalizeInner = personalizeFields(desktopSteps)
 
   // Every Personalize field done on the page: See how it looks skips ahead to Frame Options
   const personalizeComplete = [songTitle, artist, memory, names].every(v => v.trim())
@@ -893,27 +902,23 @@ export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [
 
       {/* Header drawn above the gallery: the form keeps the gap it had under the header */}
       <div className={`${styles.customizer} ${headerSlot ? styles.customizerHeaderless : ''}`}>
-        {/* ── Default state: the Personalize fields (with Autofill), then See how it looks ── */}
+        {/* ── Phone, first step: the Personalize fields (with Autofill), then
+             See how it looks opens the panel. Desktop skips it (hidden by CSS
+             until the screen size is known, so nothing flashes). ── */}
         {phase === 'default' && (
-          <>
+          <div className={styles.phoneOnly}>
             {personalizeFields(true)}
             <button type="button" className={styles.ctaButton} onClick={() => { setPhase('flow'); setTab(personalizeComplete ? 'customize' : 'personalize') }}>
               See how it looks
             </button>
-          </>
+          </div>
         )}
 
-        {/* ── Flow state — desktop: inline 2-tab card (inline steps: every width, no Back) ── */}
-        {phase === 'flow' && (!isMobile || inlineSteps) && (
+        {/* ── Steps on the page — desktop: the 2-tab card from the start, no Back
+             (inline steps: every width). One stable element from the first step
+             to the preview, so typing never remounts its fields. ── */}
+        {(phase === 'flow' || (phase === 'default' && desktopSteps)) && (!isMobile || inlineSteps) && (
           <>
-            {!inlineSteps && (
-              <button type="button" className={styles.flowBack} onClick={() => setPhase('default')}>
-                <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true" fill="none">
-                  <path d="M7 1L2 6l5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Back
-              </button>
-            )}
             {/* Single form: every option, no tabs, then the subtotal and Add to bag */}
             {inlineSteps && singleStep ? (
               <div className={`${styles.panel} ${styles.panelSingle}`}>
@@ -932,7 +937,7 @@ export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [
                 <div className={`${styles.panel} ${styles.panelInline}`} role="tabpanel">{mmActiveInner}{mmFooter}</div>
               </>
             ) : (
-              <div className={styles.flowCard}>
+              <div className={`${styles.flowCard} ${phase === 'default' ? styles.desktopOnly : ''}`}>
                 {mmTabs}
                 <div className={styles.panel} role="tabpanel">
                   {mmActiveInner}
