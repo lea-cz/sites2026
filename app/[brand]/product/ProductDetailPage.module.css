@@ -2726,3 +2726,89 @@
 .galleryThumb img.galleryThumbModel {
   mix-blend-mode: normal;
 }
+
+/* ── Final-Poc / V3: "Drag to move" — a hint floating over the name
+   necklace, just under the name, once the preview is in view (not on LAL): no
+   fill, just the hand and the words; it fades in a second after the necklace,
+   and the hand — resting tipped 30° left — swings left, all the way right,
+   all the way left and home, once, like a finger dragging. It fades away once the shopper grabs the
+   necklace (or the gallery shrinks to a strip for typing) ── */
+.previewHint {
+  --preview-hint-fade: 600ms;
+  --preview-hint-delay: 1s;
+  /* One swing (side to side); the whole run is 1.5 swings */
+  --preview-hint-swing: 3s;
+  /* The hand's resting angle, and how far it tips each way from there */
+  --preview-hint-rest: -30deg;
+  --preview-hint-tilt: 45deg;
+  position: absolute;
+  left: 50%;
+  /* Under the name, clear of it: the lowest a name reaches — a swash, a
+     descender (Jaylynn, Yoyo) — is about 80% down the square preview, at
+     every size (the scene scales with it) */
+  top: calc(80% + var(--spacing-xs));
+  z-index: var(--z-raised);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  color: var(--colors-text);
+  white-space: nowrap;
+  pointer-events: none;
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  transform: translateX(-50%);
+  animation: previewHintIn var(--preview-hint-fade) ease-out var(--preview-hint-delay) both;
+  transition: opacity var(--transition-base);
+}
+
+/* The hand: rests at its angle; once the words are in, it swings from the
+   wrist — left, right, left, home — on a sine-like ease, once */
+.previewHint svg {
+  flex: none;
+  transform-origin: 57% 92%; /* the middle of the wrist */
+  transform: rotate(var(--preview-hint-rest));
+  animation: previewHintSwing calc(var(--preview-hint-swing) * 1.5) cubic-bezier(0.37, 0, 0.63, 1)
+    calc(var(--preview-hint-delay) + var(--preview-hint-fade)) 1 both;
+}
+
+@keyframes previewHintIn {
+  from { opacity: 0; transform: translate(-50%, var(--spacing-xxs)); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Each stop placed by the distance travelled (1 + 2 + 2 + 1 tilts), so the speed stays even */
+@keyframes previewHintSwing {
+  0%, 100% { transform: rotate(var(--preview-hint-rest)); }
+  16.667%  { transform: rotate(calc(var(--preview-hint-rest) - var(--preview-hint-tilt))); }
+  50%      { transform: rotate(calc(var(--preview-hint-rest) + var(--preview-hint-tilt))); }
+  83.333%  { transform: rotate(calc(var(--preview-hint-rest) - var(--preview-hint-tilt))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewHint,
+  .previewHint svg {
+    animation: none;
+  }
+}
+
+/* Gone once the necklace is grabbed — and out of the way while the gallery
+   is a strip for typing (it comes back after, a second later, as at first) */
+.previewHintGone,
+.mobileGalleryTyping .previewHint {
+  animation: previewHintOut var(--transition-base) both;
+}
+
+@keyframes previewHintOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* The hero's moving name necklace, in place of its image */
+.heroGridLive {
+  position: absolute;
+  inset: 0;
+}

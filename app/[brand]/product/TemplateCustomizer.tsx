@@ -51,6 +51,8 @@ export interface TemplateCustomizerProps {
   onPersonalizedChange?: (personalized: boolean) => void
   /** Whether the shopper's own text is in (not the sample's) — the final flows' badge waits for it */
   onOwnTextChange?: (hasText: boolean) => void
+  /** The shopper's own text (the name) and the material picked — for a preview drawn on the page (the moving name necklace) */
+  onEngravingChange?: (engraving: { text: string; material: string | null }) => void
   /** The first text field's title, saying what typing brings (V3: "Your name, in our signature script – see it as you type") */
   previewLabel?: string
   /** Drawn right under the page's main CTA — Personalize or Add to Bag (the USPs). */
@@ -169,7 +171,7 @@ function FieldTooltip({ text, Icon }: { text: string; Icon: IconCmp }) {
 const AUTOFILL_NAMES = ['Olivia', 'Noah', 'Emma', 'Sophia', 'Liam', 'Ava', 'Mia', 'Lucas', 'Grace', 'Leo', 'Isla', 'Ruby', 'Theo', 'Maya', 'Ella', 'Zoe', 'Jack', 'Lily']
 
 export function TemplateCustomizer({
-  brand, template, product, icons, addItem, openCart, onLivePreviewChange, onLivePreviewLoadingChange, onPersonalizedChange, onOwnTextChange, previewLabel, belowCta, placement, headerSlot, onSaved, onAddedChange, onPersonalizeAnother, nestedOffer, autofill = false, stickyAddToBag = false, prefillText, materialImageOnly, fillEmptyFromSample = false, regularPrice = false, previewOnFirstPick = false, keepPinned = false,
+  brand, template, product, icons, addItem, openCart, onLivePreviewChange, onLivePreviewLoadingChange, onPersonalizedChange, onOwnTextChange, onEngravingChange, previewLabel, belowCta, placement, headerSlot, onSaved, onAddedChange, onPersonalizeAnother, nestedOffer, autofill = false, stickyAddToBag = false, prefillText, materialImageOnly, fillEmptyFromSample = false, regularPrice = false, previewOnFirstPick = false, keepPinned = false,
 }: TemplateCustomizerProps) {
   const { AiMagicIcon, ArrowIcon, CheckmarkIcon, ChevronIcon, StarIcon, XIcon, TooltipIcon } = icons
   const isMobile = useIsMobile()
@@ -545,6 +547,13 @@ export function TemplateCustomizer({
     onPersonalizedChange?.(previewEntered)
   }, [previewEntered, onPersonalizedChange, galleryFrozen])
   useEffect(() => { onOwnTextChange?.(hasText) }, [hasText, onOwnTextChange])
+  // The name as typed, and the material by its label ("Sterling Silver"): the
+  // material is the selection drawn as swatches
+  const engravingText = Object.values(shopperInput.texts).flat().map((t) => t.trim()).filter(Boolean).join(' ')
+  const materialField = template.fields.find((f) => f.type === 'selection' && f.values?.some((v) => v.swatchColor))
+  const materialId = materialField ? shopperInput.choices[materialField.fieldId] : undefined
+  const pickedMaterial = materialField?.values?.find((v) => v.id === materialId)?.label ?? null
+  useEffect(() => { onEngravingChange?.({ text: engravingText, material: pickedMaterial }) }, [engravingText, pickedMaterial, onEngravingChange])
 
   // Desktop, the steps open — or, on the final live preview, the preview
   // entered with every field on the page: the column stops being pinned and

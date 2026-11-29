@@ -72,6 +72,19 @@ const MUSIC_MEMORIES_PRODUCT_IDS = new Set([1, 16, 17, 19])
 // LAL products that use the AI-preview customizer (Pop Your Memories)
 const AI_PREVIEW_PRODUCT_IDS = new Set([2])
 import styles from './ProductDetailPage.module.css'
+import { Great_Vibes } from 'next/font/google'
+import { NecklacePreview, type Metal } from '../_components/NecklacePreview'
+
+// The moving name necklace's engraving (the real script isn't in the project yet)
+const greatVibes = Great_Vibes({ weight: '400', subsets: ['latin'], display: 'swap', preload: false })
+
+/** A material's label to the necklace's metal: rose gold, silver / white gold, else yellow gold */
+function metalFor(material: string | null): Metal {
+  const m = (material ?? '').toLowerCase()
+  if (m.includes('rose')) return 'rose'
+  if (m.includes('silver') || m.includes('white')) return 'silver'
+  return 'gold'
+}
 
 const BRAND_ICONS = {
   oal: oalIcons,
@@ -688,8 +701,12 @@ interface GallerySwitchProps {
 }
 
 /** Mobile PDP image gallery — the shared carousel, hidden on desktop via CSS. */
-function MobileGallery({ images, modelImages, livePreview, ribbons, previewNote, floatingProgress, gallerySwitch, dotsBelow, hideDots, PlayIcon: DotsPlayIcon }: {
+function MobileGallery({ images, modelImages, livePreview, ribbons, previewNote, previewHint, previewContent, floatingProgress, gallerySwitch, dotsBelow, hideDots, PlayIcon: DotsPlayIcon }: {
   images: string[]; modelImages: string[]; livePreview?: string | null; ribbons?: string[]; previewNote?: React.ReactNode; floatingProgress?: boolean; gallerySwitch?: GallerySwitchProps
+  /** Over the preview, bottom centre — Final-Poc and V3's "Drag to move" */
+  previewHint?: React.ReactNode
+  /** In place of the preview image — Final-Poc and V3's moving name necklace */
+  previewContent?: React.ReactNode
   /** LAL's final flows (no switch: the preview is the first slide, and swipes): dots and Video in a row below the image */
   dotsBelow?: boolean
   /** …hidden while the gallery is a strip for typing */
@@ -770,7 +787,7 @@ function MobileGallery({ images, modelImages, livePreview, ribbons, previewNote,
       {showPreview ? (
         /* The product's own badges ("15% off") top left, as on the photos —
            no personalization badge: the switch already names it */
-        <ProductImageCarousel key="preview" images={[]} livePreview={livePreview} livePreviewRibbons={photoRibbons ?? []} ribbonIcon={ribbonIcon} saleRibbons={ribbonIcon?.sale} livePreviewOverlay={previewNote} />
+        <ProductImageCarousel key="preview" images={[]} livePreview={livePreview} livePreviewRibbons={photoRibbons ?? []} ribbonIcon={ribbonIcon} saleRibbons={ribbonIcon?.sale} livePreviewOverlay={previewNote} livePreviewHint={previewHint} livePreviewContent={previewContent} />
       ) : (
         <ProductImageCarousel
           key="photos" images={images} modelImages={modelImages} livePreviewRibbons={photoRibbons} ribbonIcon={ribbonIcon} saleRibbons={ribbonIcon?.sale} pagination="dots"
@@ -1106,9 +1123,13 @@ function DesktopGallery({ images, modelImages, name, rootRef, livePreview, ribbo
  * The live preview, once there is one, takes the full-width hero with its
  * ribbon and pushes the default first image down into the grid.
  */
-function HeroGridGallery({ images, modelImages, name, rootRef, livePreview, ribbons, previewNote, revealHero = false, cornerRibbon }: {
+function HeroGridGallery({ images, modelImages, name, rootRef, livePreview, ribbons, previewNote, previewHint, previewContent, revealHero = false, cornerRibbon }: {
   images: string[]; modelImages: string[]; name: string; rootRef?: GalleryRootRef
   livePreview?: string | null; ribbons?: string[]; previewNote?: React.ReactNode
+  /** Over the preview, bottom centre — Final-Poc and V3's "Drag to move" */
+  previewHint?: React.ReactNode
+  /** In place of the preview image — Final-Poc and V3's moving name necklace */
+  previewContent?: React.ReactNode
   /** The final flows: the personalization badge, top right of the preview — the product's own ("15% off") keep the top left */
   cornerRibbon?: string
   /**
@@ -1184,9 +1205,12 @@ function HeroGridGallery({ images, modelImages, name, rootRef, livePreview, ribb
       {(!revealHero || livePreview) && <RibbonStack items={ribbons} />}
       {livePreview && cornerRibbon && <RibbonStack items={[cornerRibbon]} right />}
       {livePreview && previewNote && <div className={styles.livePreviewNote}>{previewNote}</div>}
+      {livePreview && previewHint}
       {/* (Keyed on photo vs. preview: the preview fades in once as it takes the
           photo's place, not again on every keystroke) */}
-      {hero && <img key={livePreview ? 'preview' : 'photo'} src={hero} alt={name} className={`${galleryImageClass(styles.desktopGridImage, hero, modelImages)} ${livePreview && !revealHero ? styles.heroGridPreviewIn : ''}`} loading="eager" />}
+      {livePreview && previewContent
+        ? <div className={`${styles.heroGridLive} ${!revealHero ? styles.heroGridPreviewIn : ''}`}>{previewContent}</div>
+        : hero && <img key={livePreview ? 'preview' : 'photo'} src={hero} alt={name} className={`${galleryImageClass(styles.desktopGridImage, hero, modelImages)} ${livePreview && !revealHero ? styles.heroGridPreviewIn : ''}`} loading="eager" />}
     </div>
   )
   return (
@@ -2468,6 +2492,10 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   const [previewPersonalized, setPreviewPersonalized] = useState(false)
   // The shopper's own text in a field (the sample's doesn't count)
   const [ownText, setOwnText] = useState(false)
+  // The name as typed and the material picked (the moving name necklace)
+  const [engraving, setEngraving] = useState<{ text: string; material: string | null }>({ text: '', material: null })
+  // The shopper has grabbed the moving necklace: "Drag to move" has done its job
+  const [necklaceGrabbed, setNecklaceGrabbed] = useState(false)
   // The desktop gallery — the desktop sticky bar comes up once it's scrolled past
   const galleryRef = useRef<HTMLDivElement>(null)
   // The Drawer demo's charm count and description come from the header's
@@ -2798,6 +2826,17 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   const previewNote = template
     ? <LivePreviewNote disclaimer={template.livePreview.disclaimer} loading={livePreviewLoading} />
     : undefined
+  // Final-Poc and V3: once the name necklace is in view, a pill under it says
+  // it can be handled — not on LAL (its preview swipes with the photos)
+  const movingNecklace = (finalFlow === 'poc' || finalFlow === 'v3') && brand !== 'lal'
+  const previewHint = movingNecklace
+    ? <span className={`${styles.previewHint} ${necklaceGrabbed ? styles.previewHintGone : ''}`}><icons.DragIcon size={24} />Drag to move</span>
+    : undefined
+  // …and the preview itself: the name necklace on a live chain, hanging and
+  // swinging, that the shopper can drag — once they've typed a name
+  const previewContent = movingNecklace && engraving.text
+    ? <NecklacePreview name={engraving.text} metal={metalFor(engraving.material)} fontFamily={greatVibes.style.fontFamily} onFirstInteract={() => setNecklaceGrabbed(true)} />
+    : undefined
 
   // Companion products for the Nested Items section, shaped for the quick-add
   // panel (reuses the category-page adapter). The inline list shows one other
@@ -2903,6 +2942,8 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
             // The personalization badge only on the preview — on the photo, the product's own badges
             ribbons={slotPreview ? previewRibbons : template?.gallery.badges}
             previewNote={previewNote}
+            previewHint={previewHint}
+            previewContent={previewContent}
             floatingProgress={!!template}
             // V2: the preview and the photos behind a switch (the header's Switch toggle)
             // Final-Poc: B2, restyled — the choice in view filled; Gallery with an image icon
@@ -2957,7 +2998,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
             : desktopGallery === 'overlayThumbs'
               ? <OverlayThumbsGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={slotPreview} ribbons={previewRibbons} previewNote={previewNote} />
             : desktopGallery === 'heroGrid' || desktopGallery === 'heroGridPhotoFirst'
-              ? <HeroGridGallery images={heroImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={heroPreview} ribbons={heroRibbons} previewNote={previewNote} revealHero={(finalFlow === 'poc' || finalFlow === 'v3') && readDesktopGallery(searchParams) === 'grid'} cornerRibbon={heroCornerRibbon} />
+              ? <HeroGridGallery images={heroImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={heroPreview} ribbons={heroRibbons} previewNote={previewNote} previewHint={previewHint} previewContent={previewContent} revealHero={(finalFlow === 'poc' || finalFlow === 'v3') && readDesktopGallery(searchParams) === 'grid'} cornerRibbon={heroCornerRibbon} />
             : desktopGallery === 'stickyHero'
               ? <OALDesktopGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} />
               : <DesktopGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={template ? slotPreview : undefined} ribbons={previewRibbons} previewNote={previewNote} />
@@ -2990,6 +3031,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
               onLivePreviewLoadingChange={setLivePreviewLoading}
               onPersonalizedChange={setPreviewPersonalized}
               onOwnTextChange={setOwnText}
+              onEngravingChange={setEngraving}
               previewLabel={previewDock ? 'Your name, in our signature script – see it as you type' : undefined}
               placement={placement}
               headerSlot={headerAbove ? headerSlot : null}

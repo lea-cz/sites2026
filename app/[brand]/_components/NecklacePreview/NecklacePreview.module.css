@@ -1,0 +1,19 @@
+.wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  /* The gallery's own image tint, as the photos beside it */
+  background: var(--colors-card-image-bg);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  /* Vertical scroll still works over the background; the component
+     blocks it only when a touch starts on the necklace itself. */
+  touch-action: pan-y pinch-zoom;
+}

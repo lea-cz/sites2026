@@ -20,6 +20,10 @@ export interface ProductImageCarouselProps {
   saleRibbons?: string[]
   /** Drawn over the live-preview slide, bottom-left (a disclaimer, a loading state). */
   livePreviewOverlay?: ReactNode
+  /** Drawn over the live-preview slide as it is — positioned by the caller ("Drag to move") */
+  livePreviewHint?: ReactNode
+  /** Drawn in the live-preview slide in place of its image (the moving name necklace) */
+  livePreviewContent?: ReactNode
   /** Extra class merged onto the root (e.g. to hide on desktop in the PDP). */
   className?: string
   /** Slides shrink below full width so the next image peeks in (QuickAdd panel). */
@@ -44,7 +48,7 @@ export interface ProductImageCarouselProps {
  * Horizontally scrollable image carousel with snap slides and a progress bar.
  * Shared between the PDP mobile gallery and the QuickAdd panel's ≤4-image variant.
  */
-export function ProductImageCarousel({ images, livePreview, livePreviewRibbon = 'Live Preview', livePreviewRibbonTone = 'brand', livePreviewRibbons, ribbonIcon, saleRibbons, livePreviewOverlay, className, peek = false, showProgress = true, progressPlacement = 'below', modelImages = [], pagination = 'bar', paginationExtra, onActiveIndexChange, dotsPlacement = 'over' }: ProductImageCarouselProps) {
+export function ProductImageCarousel({ images, livePreview, livePreviewRibbon = 'Live Preview', livePreviewRibbonTone = 'brand', livePreviewRibbons, ribbonIcon, saleRibbons, livePreviewOverlay, livePreviewHint, livePreviewContent, className, peek = false, showProgress = true, progressPlacement = 'below', modelImages = [], pagination = 'bar', paginationExtra, onActiveIndexChange, dotsPlacement = 'over' }: ProductImageCarouselProps) {
   const [activeIdx, setActiveIdx] = useState(0)
   const trackRef = useRef<HTMLDivElement>(null)
   const allImages = livePreview ? [livePreview, ...images] : images
@@ -79,13 +83,19 @@ export function ProductImageCarousel({ images, livePreview, livePreviewRibbon = 
             )}
             {livePreview && i === 0 && !livePreviewRibbons && livePreviewRibbon && <span className={`${styles.livePreviewRibbon} ${livePreviewRibbonTone === 'ribbon' ? styles.livePreviewRibbonThemed : ''}`}>{livePreviewRibbon}</span>}
             {livePreview && i === 0 && livePreviewOverlay && <div className={styles.livePreviewOverlay}>{livePreviewOverlay}</div>}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={src}
-              alt=""
-              className={`${styles.image} ${modelImages.includes(src) ? styles.imageModel : ''}`}
-              loading={i === 0 ? 'eager' : 'lazy'}
-            />
+            {livePreview && i === 0 && livePreviewHint}
+            {livePreview && i === 0 && livePreviewContent ? (
+              /* Centred in the slide: a strip (typing) crops it top and bottom, as it does the image */
+              <div className={styles.liveContent}>{livePreviewContent}</div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={src}
+                alt=""
+                className={`${styles.image} ${modelImages.includes(src) ? styles.imageModel : ''}`}
+                loading={i === 0 ? 'eager' : 'lazy'}
+              />
+            )}
           </div>
         ))}
       </div>
