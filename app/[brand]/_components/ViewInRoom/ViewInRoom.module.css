@@ -143,25 +143,6 @@
   background: linear-gradient(140deg, color-mix(in srgb, var(--colors-background) 45%, transparent) 0 22%, transparent 40%);
 }
 
-.pill {
-  position: absolute;
-  z-index: var(--z-raised);
-  transform: translateX(-50%);
-  padding: var(--spacing-xxxs) var(--spacing-xs);
-  border-radius: var(--radius-full);
-  background: var(--colors-background);
-  color: var(--colors-text);
-  box-shadow: var(--shadow-sm);
-  white-space: nowrap;
-  pointer-events: none;
-  font-family:    var(--typography-rules-text4-font-family);
-  font-size:      var(--typography-rules-text4-font-size);
-  line-height:    var(--typography-rules-text4-line-height);
-  font-weight:    var(--typography-rules-text4-font-weight, normal);
-  letter-spacing: var(--typography-rules-text4-letter-spacing, normal);
-  text-transform: var(--typography-rules-text4-text-transform, none);
-}
-
 .hint {
   position: absolute;
   left: 50%;

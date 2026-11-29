@@ -333,9 +333,6 @@ export function ViewInRoom({ open, onClose, art, icons, fromQr, sheetHeader, chi
               >
                 {art.src && <img src={art.src} alt="Your canvas" draggable={false} />}
               </div>
-              <div className={styles.pill} style={{ left: g.cx, top: Math.max(H * 0.1, g.top - 28) }}>
-                {art.widthIn} × {art.heightIn} in · real size
-              </div>
               {!moved && !sheetUp && (
                 <div className={styles.hint} style={{ top: Math.min(g.top + g.h + 14, floorY - 30) }}>Drag to move</div>
               )}
