@@ -21,6 +21,7 @@
   --oal-stone-grey:  #cccccc;
   --oal-graphite:    #707070;
   --oal-plum:        #4f2a3c;
+  --oal-photo-grey:  #f5f5f5; /* the grey OAL's product photos are shot on */
 }
 
 /* ── Semantic tokens ──────────────────────────────────────────────────────── */
@@ -120,8 +121,10 @@
   /* Cards */
   --colors-card-image-bg: var(--oal-white);
   --product-image-background-blend: transparent;
-  /* The live preview's ground: the light grey the product photos are shot on */
-  --live-preview-background: var(--oal-off-white);
+  /* The live preview's ground: the light grey the product photos are shot on
+     (OAL's photos carry it themselves, so its card tint is white — a preview
+     drawn on the page, the moving name necklace, takes it here) */
+  --live-preview-background: var(--oal-photo-grey);
 
   /* SEO category pills */
   --related-category-background:  var(--oal-light-grey);

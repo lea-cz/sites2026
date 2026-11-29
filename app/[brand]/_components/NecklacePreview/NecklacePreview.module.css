@@ -3,11 +3,16 @@
   width: 100%;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  /* The gallery's own image tint, as the photos beside it */
-  background: var(--colors-card-image-bg);
+  /* The necklace blends with this ground only */
+  isolation: isolate;
+  /* The tint the product photos sit on — the theme's live-preview ground
+     where its photos carry the grey themselves (OAL), else the card tint */
+  background: var(--live-preview-background, var(--colors-card-image-bg));
 }
 
 .canvas {
+  /* Multiplied onto the tint, as the product photos are */
+  mix-blend-mode: multiply;
   position: absolute;
   inset: 0;
   width: 100%;
