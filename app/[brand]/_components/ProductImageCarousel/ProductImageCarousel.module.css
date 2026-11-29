@@ -28,6 +28,8 @@
   transition: max-height var(--transition-base);
   overflow: hidden;
   background-color: var(--colors-card-image-bg);
+  /* Its width, for what's inside to measure against (cqw) */
+  container-type: inline-size;
 }
 
 /* Peek variant — slides shrink so the next image sneaks in on the right */
@@ -233,15 +235,22 @@
 }
 
 /* Something live in the preview slide in place of its image (the moving
-   name necklace) — square, centred, so a shortened slide crops it evenly */
+   name necklace): a square, centred in the slide. When the slide is cut to
+   a strip (typing), the square slides up so the strip shows its lower part
+   — where the name hangs and its hint sits — down to 92% of it: the shift
+   is half the strip less 42% of the width, and none until the strip is
+   short enough to need it (it follows the strip as it shrinks) */
 .liveContent {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
+  transform: translateY(min(0px, calc(50% - 42cqw)));
 }
 
-.liveContent > * {
+.liveSquare {
+  position: relative;
   flex: none;
   width: 100%;
+  aspect-ratio: 1;
 }

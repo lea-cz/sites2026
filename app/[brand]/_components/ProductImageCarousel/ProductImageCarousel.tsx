@@ -83,10 +83,16 @@ export function ProductImageCarousel({ images, livePreview, livePreviewRibbon = 
             )}
             {livePreview && i === 0 && !livePreviewRibbons && livePreviewRibbon && <span className={`${styles.livePreviewRibbon} ${livePreviewRibbonTone === 'ribbon' ? styles.livePreviewRibbonThemed : ''}`}>{livePreviewRibbon}</span>}
             {livePreview && i === 0 && livePreviewOverlay && <div className={styles.livePreviewOverlay}>{livePreviewOverlay}</div>}
-            {livePreview && i === 0 && livePreviewHint}
+            {livePreview && i === 0 && !livePreviewContent && livePreviewHint}
             {livePreview && i === 0 && livePreviewContent ? (
-              /* Centred in the slide: a strip (typing) crops it top and bottom, as it does the image */
-              <div className={styles.liveContent}>{livePreviewContent}</div>
+              /* Square, in the slide; a strip (typing) shows its lower part — the
+                 name and the hint under it. The hint is placed on the square. */
+              <div className={styles.liveContent}>
+                <div className={styles.liveSquare}>
+                  {livePreviewContent}
+                  {livePreviewHint}
+                </div>
+              </div>
             ) : (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img

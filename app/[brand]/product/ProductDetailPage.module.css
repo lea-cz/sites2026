@@ -2731,8 +2731,9 @@
    necklace, just under the name, once the preview is in view (not on LAL): no
    fill, just the hand and the words; it fades in a second after the necklace,
    and the hand — resting tipped 30° left — swings left, all the way right,
-   all the way left and home, once, like a finger dragging. It fades away once the shopper grabs the
-   necklace (or the gallery shrinks to a strip for typing) ── */
+   all the way left and home, once, like a finger dragging. It stays while
+   the gallery is a strip for typing (the strip shows the name and it), and
+   fades away once the shopper grabs the necklace ── */
 .previewHint {
   --preview-hint-fade: 600ms;
   --preview-hint-delay: 1s;
@@ -2795,10 +2796,8 @@
   }
 }
 
-/* Gone once the necklace is grabbed — and out of the way while the gallery
-   is a strip for typing (it comes back after, a second later, as at first) */
-.previewHintGone,
-.mobileGalleryTyping .previewHint {
+/* Gone once the necklace is grabbed */
+.previewHintGone {
   animation: previewHintOut var(--transition-base) both;
 }
 

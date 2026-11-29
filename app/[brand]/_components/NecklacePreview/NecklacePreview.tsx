@@ -4,6 +4,47 @@ import { useEffect, useRef } from 'react'
 import { NecklaceSim, LOGICAL, type Metal, type CanvasHint } from './necklacePhysics'
 import styles from './NecklacePreview.module.css'
 
+// The frame the name is kept inside (logical units): this far from the sides
+// and bottom, and clear of the ribbons at the top ("15% off")
+const SIDE = 20
+const TOP = 64
+const BOTTOM = 20
+
+/** How far the name reaches past each end of the pendant — its first and last letters' swashes */
+const overhang = (sim: NecklaceSim) => 0.08 * sim.pw + 0.25 * sim.fs
+
+/**
+ * Keeps the name in the frame — as it's dragged and as it swings after it's
+ * let go: an end that would leave is held at the edge and stops moving that
+ * way. (Outside the physics: the sim is left as it is.)
+ */
+function containPendant(sim: NecklaceSim) {
+  const half = sim.fs / 2
+  const over = overhang(sim)
+  for (const i of [sim.iL, sim.iR]) {
+    const p = sim.pts[i]
+    const x = Math.min(LOGICAL - SIDE - over, Math.max(SIDE + over, p.x))
+    const y = Math.min(LOGICAL - BOTTOM - half, Math.max(TOP + half, p.y))
+    if (x !== p.x) { p.x = x; p.px = x }
+    if (y !== p.y) { p.y = y; p.py = y }
+  }
+}
+
+/** Where a drag may lead the pendant: the point held, so the whole name stays in the frame */
+function clampDrag(sim: NecklaceSim, x: number, y: number) {
+  const d = sim.userDrag
+  if (!d) return { x, y }
+  const half = sim.fs / 2
+  const over = overhang(sim)
+  // On the pendant, the point held is u of the way along it: the rest reaches past it each side
+  const left = d.kind === 'pend' ? d.u * sim.pw : 0
+  const right = d.kind === 'pend' ? (1 - d.u) * sim.pw : 0
+  const tx = x + d.ox, ty = y + d.oy
+  const cx = Math.min(LOGICAL - SIDE - over - right, Math.max(SIDE + over + left, tx))
+  const cy = Math.min(LOGICAL - BOTTOM - half, Math.max(TOP + half, ty))
+  return { x: cx - d.ox, y: cy - d.oy }
+}
+
 export type NecklacePreviewProps = {
   /** The engraving, e.g. the value of the name input. Updates live as the user types. */
   name: string
@@ -77,6 +118,7 @@ export function NecklacePreview({
       raf = requestAnimationFrame(loop)
       if (!visible) return
       sim.frame(now)
+      containPendant(sim)
       sim.draw(now, scale)
     }
     raf = requestAnimationFrame(loop)
@@ -105,7 +147,8 @@ export function NecklacePreview({
         return
       }
       e.stopPropagation()
-      sim.moveDrag(p.x, p.y)
+      const q = clampDrag(sim, p.x, p.y)
+      sim.moveDrag(q.x, q.y)
     }
     const onUp = (e: PointerEvent) => {
       if (!sim.userDrag) return
