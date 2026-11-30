@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { NecklaceSim, LOGICAL, type Metal, type CanvasHint } from './necklacePhysics'
+import { NecklaceSim, LOGICAL, type Metal, type CanvasHint, type NecklacePiece, type NecklaceHang } from './necklacePhysics'
 import styles from './NecklacePreview.module.css'
 
 // The frame the name is kept inside (logical units): this far from the sides
@@ -45,15 +45,31 @@ function clampDrag(sim: NecklaceSim, x: number, y: number) {
   return { x: cx - d.ox, y: cy - d.oy }
 }
 
+/** A material's label to the necklace's metal: rose gold, silver / white gold, else yellow gold */
+export function metalForMaterial(material: string | null | undefined): Metal {
+  const m = (material ?? '').toLowerCase()
+  if (m.includes('rose')) return 'rose'
+  if (m.includes('silver') || m.includes('white')) return 'silver'
+  return 'gold'
+}
+
 export type NecklacePreviewProps = {
   /** The engraving, e.g. the value of the name input. Updates live as the user types. */
   name: string
+  /**
+   * The pieces on the pendant, left to right — initials with a stone between
+   * them, or an initial, heart, diamond and zodiac coin. Without them the
+   * pendant is `name` in one piece.
+   */
+  pieces?: NecklacePiece[] | null
   /** Matches the metal swatch the user picked. */
   metal?: Metal
   /** CSS font-family string for the engraving, e.g. greatVibes.style.fontFamily from next/font. */
   fontFamily?: string
   /** 'none' = just the gravity physics with a subtle idle sway (default). */
   hint?: CanvasHint
+  /** Where the chain is hung from: the frame's top corners (default), or its sides — a half circle (the full screen). */
+  hang?: NecklaceHang
   /** Called once, the first time the shopper grabs the necklace (for analytics). */
   onFirstInteract?: () => void
   className?: string
@@ -61,9 +77,11 @@ export type NecklacePreviewProps = {
 
 export function NecklacePreview({
   name,
+  pieces,
   metal = 'gold',
   fontFamily = '"Great Vibes", cursive',
   hint = 'none',
+  hang = 'top',
   onFirstInteract,
   className,
 }: NecklacePreviewProps) {
@@ -71,8 +89,12 @@ export function NecklacePreview({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const simRef = useRef<NecklaceSim | null>(null)
   const nameRef = useRef(name)
+  const piecesRef = useRef(pieces)
+  const metalRef = useRef(metal)
+  metalRef.current = metal
   const cbRef = useRef(onFirstInteract)
   nameRef.current = name
+  piecesRef.current = pieces
   cbRef.current = onFirstInteract
 
   useEffect(() => {
@@ -84,7 +106,8 @@ export function NecklacePreview({
     const cs = getComputedStyle(wrap)
     const sim = new NecklaceSim(ctx, {
       name: nameRef.current,
-      metal,
+      pieces: piecesRef.current,
+      metal: metalRef.current,
       hint,
       fontFamily,
       pulseText: 'Drag to move',
@@ -92,6 +115,7 @@ export function NecklacePreview({
       inkInverse: cs.getPropertyValue('--colors-text-inverse').trim() || '#ffffff',
       bodyFont: cs.getPropertyValue('--font-family-main-regular').trim() || 'sans-serif',
       reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      hang,
     })
     simRef.current = sim
 
@@ -170,7 +194,7 @@ export function NecklacePreview({
     canvas.addEventListener('touchstart', onTouchStart, { passive: false })
 
     // Re-measure once the engraving font has loaded
-    document.fonts?.load(`64px ${fontFamily}`).then(() => sim.rename(nameRef.current)).catch(() => {})
+    document.fonts?.load(`64px ${fontFamily}`).then(() => sim.setPieces(piecesRef.current)).catch(() => {})
 
     return () => {
       cancelAnimationFrame(raf)
@@ -183,12 +207,23 @@ export function NecklacePreview({
       canvas.removeEventListener('touchstart', onTouchStart)
       simRef.current = null
     }
-  }, [metal, fontFamily, hint])
+  }, [fontFamily, hint, hang])
+
+  // A material picked: only the colors change — the chain hangs on undisturbed
+  useEffect(() => {
+    simRef.current?.setMetal(metal)
+  }, [metal])
 
   // Live engraving updates without resetting the chain
   useEffect(() => {
     simRef.current?.rename(name)
   }, [name])
+
+  // …and the pieces (a stone picked, the heart's color), compared by value
+  const piecesKey = JSON.stringify(pieces ?? null)
+  useEffect(() => {
+    simRef.current?.setPieces(piecesRef.current)
+  }, [piecesKey])
 
   return (
     <div ref={wrapRef} className={[styles.wrap, className].filter(Boolean).join(' ')}>
@@ -196,7 +231,7 @@ export function NecklacePreview({
         ref={canvasRef}
         className={styles.canvas}
         role="img"
-        aria-label={`Live preview of your "${name}" name necklace. Drag the necklace to move it.`}
+        aria-label={`Live preview of your "${name}" necklace. Drag the necklace to move it.`}
       />
     </div>
   )

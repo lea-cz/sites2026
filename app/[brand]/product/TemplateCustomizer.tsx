@@ -8,7 +8,7 @@ import type { ProductItem } from '../../../data/products'
 import { Button } from '../_components/Button'
 import { CustomizerPanel, useIsMobile } from '../_components/CustomizerPanel'
 import { ProductOptions, useProductOptions } from '../_components/ProductOptions'
-import type { ProductOptionsController } from '../_components/ProductOptions'
+import type { OptionGroup, ProductOptionsController } from '../_components/ProductOptions'
 import { StickyCustomizeBar } from '../_components/StickyCustomizeBar'
 import { useNestedItems } from '../_components/NestedItems/useNestedItems'
 import { secondItemOffer, secondItemPreviewInput, secondItemTitle } from './_templates/secondItem'
@@ -16,9 +16,11 @@ import type { PersonalizePlacement } from '../_config/demoParams'
 import { materialLabel, startingAtPricing } from '../_config/brands'
 import { fieldById, stepFields, type Field, type FieldDisplayType, type PdpTemplate, type PresentationStep } from './_templates'
 import {
-  allGroups, cartOptions, derivedText, startingPrice, groupId, groupsForField, isVisible, offeredValues, repeatCount, setLength, shortOfSetLength, tooShort, missingRequired, parsePriceLabel, previewInput, previewKey, summaryLines, templatePrice, textValues,
+  allGroups, cartOptions, derivedText, startingPrice, groupId, groupsForField, isVisible, offeredValues, repeatCount, setLength, shortOfSetLength, tooShort, missingRequired, parsePriceLabel, previewInput, previewKey, summaryLines, templatePrice, textValues, type PreviewInput,
 } from './_templates/fieldState'
-import { blankPreview, debounceFor, isRemote, readPreviewColors, renderPreview } from './_templates/previewEngine'
+import { blankPreview, debounceFor, isRemote, movingNecklacePieces, placeholderSpecOf, readPreviewColors, renderPreview } from './_templates/previewEngine'
+import { NecklacePreview, metalForMaterial } from '../_components/NecklacePreview'
+import { PersonalizeFullscreen, type FullscreenStepView } from '../_components/PersonalizeFullscreen'
 import pdp from './ProductDetailPage.module.css'
 // The subtotal row matches Music Memories', so it reuses MM's styles
 import mm from './MusicMemoriesCustomizer.module.css'
@@ -52,7 +54,8 @@ export interface TemplateCustomizerProps {
   /** Whether the shopper's own text is in (not the sample's) — the final flows' badge waits for it */
   onOwnTextChange?: (hasText: boolean) => void
   /** The shopper's own text (the name) and the material picked — for a preview drawn on the page (the moving name necklace) */
-  onEngravingChange?: (engraving: { text: string; material: string | null }) => void
+  /** The name as typed, the material's label, and what the preview is drawn from (the moving necklace's stones and charms) */
+  onEngravingChange?: (engraving: { text: string; material: string | null; input?: PreviewInput }) => void
   /** The first text field's title, saying what typing brings (V3: "Your name, in our signature script – see it as you type") */
   previewLabel?: string
   /** Drawn right under the page's main CTA — Personalize or Add to Bag (the USPs). */
@@ -87,6 +90,11 @@ export interface TemplateCustomizerProps {
   previewOnFirstPick?: boolean
   /** Desktop: the column stays pinned beside the gallery when the preview comes in (V3, as Final-Poc) */
   keepPinned?: boolean
+  /**
+   * Phase 2: the design in full screen, its parts customized step by step
+   * (the template's `fullscreenSteps`). The page opens and closes it.
+   */
+  fullscreen?: { open: boolean; onClose: () => void }
   /** Demo: offer a second of this product at 50% off, just above Add to Bag. */
   nestedOffer?: boolean
   /**
@@ -171,7 +179,7 @@ function FieldTooltip({ text, Icon }: { text: string; Icon: IconCmp }) {
 const AUTOFILL_NAMES = ['Olivia', 'Noah', 'Emma', 'Sophia', 'Liam', 'Ava', 'Mia', 'Lucas', 'Grace', 'Leo', 'Isla', 'Ruby', 'Theo', 'Maya', 'Ella', 'Zoe', 'Jack', 'Lily']
 
 export function TemplateCustomizer({
-  brand, template, product, icons, addItem, openCart, onLivePreviewChange, onLivePreviewLoadingChange, onPersonalizedChange, onOwnTextChange, onEngravingChange, previewLabel, belowCta, placement, headerSlot, onSaved, onAddedChange, onPersonalizeAnother, nestedOffer, autofill = false, stickyAddToBag = false, prefillText, materialImageOnly, fillEmptyFromSample = false, regularPrice = false, previewOnFirstPick = false, keepPinned = false,
+  brand, template, product, icons, addItem, openCart, onLivePreviewChange, onLivePreviewLoadingChange, onPersonalizedChange, onOwnTextChange, onEngravingChange, previewLabel, belowCta, placement, headerSlot, onSaved, onAddedChange, onPersonalizeAnother, nestedOffer, autofill = false, stickyAddToBag = false, prefillText, materialImageOnly, fillEmptyFromSample = false, regularPrice = false, previewOnFirstPick = false, keepPinned = false, fullscreen,
 }: TemplateCustomizerProps) {
   const { AiMagicIcon, ArrowIcon, CheckmarkIcon, ChevronIcon, StarIcon, XIcon, TooltipIcon } = icons
   const isMobile = useIsMobile()
@@ -553,7 +561,10 @@ export function TemplateCustomizer({
   const materialField = template.fields.find((f) => f.type === 'selection' && f.values?.some((v) => v.swatchColor))
   const materialId = materialField ? shopperInput.choices[materialField.fieldId] : undefined
   const pickedMaterial = materialField?.values?.find((v) => v.id === materialId)?.label ?? null
-  useEffect(() => { onEngravingChange?.({ text: engravingText, material: pickedMaterial }) }, [engravingText, pickedMaterial, onEngravingChange])
+  const shopperInputKey = previewKey(shopperInput)
+  useEffect(() => {
+    onEngravingChange?.({ text: engravingText, material: pickedMaterial, input: JSON.parse(shopperInputKey) as PreviewInput })
+  }, [engravingText, pickedMaterial, shopperInputKey, onEngravingChange])
 
   // Desktop, the steps open — or, on the final live preview, the preview
   // entered with every field on the page: the column stops being pinned and
@@ -756,7 +767,37 @@ export function TemplateCustomizer({
   // panel again (saving there hides it). Clearing the name hides it too.
   const previewButtonFor = (field: Field) => tapMode && isSaved && tapTextKey !== savedTextKey && tapFields.includes(field)
 
-  const renderField = (fieldIn: Field, displayType?: FieldDisplayType, opts?: { inPanel?: boolean }) => {
+  /**
+   * Phase 2's full-screen steps, whatever the page uses. Every row keeps its
+   * pick in the middle, named under it:
+   * - pictures or colors (a material, a heart, a cut): circles, the picked
+   *   value's name below ("18K Gold Vermeil", "Round")
+   * - text (letters, a carat size, "♋ Cancer"): boxes — square for a single
+   *   character, wider for words — that show their own value: nothing below
+   * No field titles inside a step: the step's title names it.
+   */
+  const fullscreenGroup = (field: Field, g: OptionGroup): OptionGroup => {
+    const centred = { centerSelected: true, labelShowsValue: true }
+    if (g.kind === 'text-input') {
+      if (!g.letters) return g
+      return { ...g, ...centred, keyboard: false, lettersLayout: 'row' as const, valueOnlyLabel: false, labelPlacement: 'none' as const }
+    }
+    if (g.kind === 'addon') return g
+    if (g.values.some((v) => v.image || v.swatchColor)) {
+      return {
+        ...g, ...centred, display: 'carousel' as const, tile: 'image-only' as const, size: 'sm' as const,
+        valueOnlyLabel: true, labelPlacement: 'below' as const,
+        priceBelow: g.priceBelow ?? field.pricing === 'base',
+      }
+    }
+    const single = g.values.every((v) => v.label.replace(/\uFE0E/g, '').length <= 2)
+    return {
+      ...g, ...centred, display: 'carousel' as const, tile: 'text' as const, textShape: single ? 'square' as const : 'pill' as const,
+      valueOnlyLabel: false, labelPlacement: 'none' as const,
+    }
+  }
+
+  const renderField = (fieldIn: Field, displayType?: FieldDisplayType, opts?: { inPanel?: boolean; centered?: boolean; fullscreen?: boolean }) => {
     let field = fieldIn
     if (!isVisible(field, state)) return null
     // No help link in a panel or on v3's name; Preview only on the page
@@ -818,7 +859,7 @@ export function TemplateCustomizer({
       brand === 'oal' && field.pricing === 'base' && g.kind === 'choice'
         ? { ...g, valueOnlyLabel: true }
         : g,
-    )
+    ).map((g) => (opts?.fullscreen ? fullscreenGroup(field, g) : g))
     const slots = Object.fromEntries(
       fieldGroups.filter((g) => errors.includes(g.id)).map((g) => {
         // Filled in but short of a conditional minimum: say why (a stone needs two initials)
@@ -853,7 +894,7 @@ export function TemplateCustomizer({
             )}
           </div>
         ) : (
-          <ProductOptions groups={fieldGroups} options={options} basePrice={price} slots={slots} />
+          <ProductOptions groups={fieldGroups} options={options} basePrice={price} slots={slots} align={opts?.centered ? 'center' : 'start'} />
         )}
         {field.note && (
           <p className={`${styles.note} ${field.note.tone === 'warning' ? styles.noteWarning : ''}`}>{field.note.text}</p>
@@ -980,6 +1021,48 @@ export function TemplateCustomizer({
 
   // Desktop: while the steps are open the column is no longer pinned, so a
   // tall Customize step scrolls with the page instead of running off the window
+  // ── Phase 2: the design in full screen, a step per part of the necklace ──
+  // Into the theme's root, not the body: the theme's tokens are scoped to [data-theme]
+  const [portalRoot, setPortalRoot] = useState<Element | null>(null)
+  useEffect(() => setPortalRoot(rootRef.current?.closest('[data-theme]') ?? document.body), [])
+  const fsSteps = template.fullscreenSteps
+  const fsPieces = fsSteps ? movingNecklacePieces(placeholderSpecOf(template), shopperInput) : null
+  const fullscreenView = fullscreen && fsSteps && portalRoot ? createPortal(
+    <PersonalizeFullscreen
+      open={fullscreen.open}
+      onClose={fullscreen.onClose}
+      title={product.name}
+      price={formatPrice(price)}
+      icons={{ ArrowIcon, XIcon, TitleIcon: AiMagicIcon, CheckmarkIcon }}
+      steps={fsSteps.map((st, i): FullscreenStepView => {
+        const fields = st.fieldIds.map((id) => fieldById(template, id)).filter((f): f is Field => !!f)
+        // One field: titled as the page names it (the material: "Material"); several: the step's own name
+        const single = fields.length === 1 ? fields[0] : undefined
+        const title = single ? (single.pricing === 'base' ? 'Material' : single.name) : st.label
+        return {
+          id: `${i}-${st.label}`,
+          label: title,
+          summary: summaryLines(template, fields, state).map((l) => l.value).join(', '),
+          content: (
+            <div className={styles.stepFields}>
+              {fields.map((f) => renderField(f, undefined, { inPanel: true, centered: true, fullscreen: true }))}
+            </div>
+          ),
+        }
+      })}
+      stage={
+        <NecklacePreview
+          name={engravingText}
+          pieces={fsPieces?.pieces}
+          fontFamily={fsPieces?.font}
+          metal={metalForMaterial(pickedMaterial)}
+          hang="sides"
+        />
+      }
+    />,
+    portalRoot,
+  ) : null
+
   return (
     <section ref={rootRef} id="buy-box" className={`${pdp.formPanel} ${unpinned ? pdp.formPanelUnpinned : ''}`} aria-label="Product options">
       {/* Header — title, live price, rating; above the gallery when given a slot (V2) */}
@@ -1255,6 +1338,8 @@ export function TemplateCustomizer({
           )}
         </CustomizerPanel>
       )}
+      {/* Phase 2: the design in full screen (in the theme's root, over the whole page) */}
+      {fullscreenView}
     </section>
   )
 }

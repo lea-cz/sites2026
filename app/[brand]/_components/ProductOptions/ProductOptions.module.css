@@ -46,6 +46,21 @@
   gap: var(--spacing-sm);
 }
 
+/* Centred (Phase 2's full-screen steps): each label over its choices, both centred */
+.centered { text-align: center; }
+.centered .labelRow { justify-content: center; }
+/* …the label alone over the row: no scroll arrows beside it (the row still swipes) */
+.centered .arrows { display: none; }
+/* 12px between a row of choices and the picked one's name under it */
+.centered .group { gap: var(--spacing-xs); }
+
+/* A row that keeps its pick in the middle: each tile snaps to the centre */
+.scrollRow.centerRow { scroll-padding-inline: 0; }
+.scrollRow.centerRow > * { scroll-snap-align: center; }
+/* A row that runs wider than the sheet still scrolls from its first choice */
+.centered .scrollRow,
+.centered .grid { justify-content: safe center; }
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

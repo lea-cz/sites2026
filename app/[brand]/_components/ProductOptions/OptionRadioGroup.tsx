@@ -61,13 +61,24 @@ export function OptionRadioGroup({ group, value, onChange }: { group: ChoiceGrou
   ))
 
   const hovered = hoverId ? group.values.find((v) => v.id === hoverId) : undefined
-  const label = <GroupLabel id={labelId} group={group} valueLabel={(hovered ?? group.values[selectedIndex])?.label} />
+  // Nothing picked yet (no initial chosen): the label names nothing, rather than the first tile
+  const picked = group.values.find((v) => v.id === value)
+  const placement = group.labelPlacement ?? 'above'
+  const shown = <GroupLabel id={labelId} group={group} valueLabel={(hovered ?? picked)?.label} />
+  // Only for screen readers: the row still has its name
+  const label = placement === 'none' ? <span className={styles.visuallyHidden}>{shown}</span> : shown
   const rowProps = { role: 'radiogroup', 'aria-labelledby': labelId }
   const sizeClass = tile === 'image-only' ? styles[`tiles_image-only_${group.size ?? 'sm'}`] : styles[`tiles_${tile}`]
 
   if (isCarousel) {
     return (
-      <ScrollRow label={label} rowProps={rowProps} rowClassName={`${styles.carousel} ${sizeClass} ${group.textShape === 'square' ? styles.letterRow : ''}`}>
+      <ScrollRow
+        label={label}
+        labelBelow={placement !== 'above'}
+        centerIndex={group.centerSelected && picked ? group.values.indexOf(picked) : undefined}
+        rowProps={rowProps}
+        rowClassName={`${styles.carousel} ${sizeClass} ${group.textShape === 'square' ? styles.letterRow : ''} ${group.centerSelected ? styles.centerRow : ''}`}
+      >
         {tiles}
       </ScrollRow>
     )
@@ -75,10 +86,11 @@ export function OptionRadioGroup({ group, value, onChange }: { group: ChoiceGrou
 
   return (
     <div className={styles.group}>
-      {label}
+      {placement === 'above' && label}
       <div {...rowProps} className={`${styles.grid} ${styles[`grid_${tile}`]} ${sizeClass} ${group.textShape === 'square' ? styles.letterRow : ''}`}>
         {tiles}
       </div>
+      {placement !== 'above' && label}
     </div>
   )
 }

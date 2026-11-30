@@ -1,3 +1,3 @@
-export { NecklacePreview } from './NecklacePreview'
+export { NecklacePreview, metalForMaterial } from './NecklacePreview'
 export type { NecklacePreviewProps } from './NecklacePreview'
-export type { Metal } from './necklacePhysics'
+export type { Metal, NecklacePiece } from './necklacePhysics'

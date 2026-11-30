@@ -2811,3 +2811,34 @@
   position: absolute;
   inset: 0;
 }
+
+/* Phase 2: the moving necklace with an arrow at its bottom right that opens it in full screen */
+.previewExpandable {
+  position: relative;
+  width: 100%;
+}
+
+.previewExpand {
+  position: absolute;
+  /* The lower right corner, just the arrows — clear of the switch on the image's bottom edge */
+  right: var(--spacing-xs);
+  bottom: var(--spacing-xs);
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-xxs);
+  background: none;
+  color: var(--colors-text);
+  border: 0;
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+}
+
+.previewExpand:hover { opacity: 0.6; }
+
+/* The icon's own pale backing square (OAL's has one) — just the arrows here;
+   and no clip: its clip path's id repeats on the page (the preview is in the
+   DOM twice), so it can resolve to a hidden copy and clip the arrows away */
+.previewExpand svg [fill="white"] { display: none; }
+.previewExpand svg g { clip-path: none; }

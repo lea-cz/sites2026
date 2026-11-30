@@ -20,17 +20,19 @@ export interface ProductOptionsProps {
   basePrice: number
   /** Extra content under a group's field, by group id (e.g. a helper under the text field). */
   slots?: Record<string, ReactNode>
+  /** `center`: each label and row of choices centred (Phase 2's full-screen steps). Default: from the left. */
+  align?: 'start' | 'center'
 }
 
 /**
  * Renders any list of option groups from config. The `display` picks the
  * container; the `tile` picks how each value is drawn.
  */
-export function ProductOptions({ groups, options, basePrice, slots }: ProductOptionsProps) {
+export function ProductOptions({ groups, options, basePrice, slots, align = 'start' }: ProductOptionsProps) {
   const { state, choose, setText, toggleAddon, itemPrice } = options
 
   return (
-    <div className={styles.root}>
+    <div className={`${styles.root} ${align === 'center' ? styles.centered : ''}`}>
       {groups.map((group) => {
         // One character picked from a row of square tiles: still the group's text
         if (group.kind === 'text-input' && group.letters && !group.keyboard) {
@@ -40,6 +42,8 @@ export function ProductOptions({ groups, options, basePrice, slots }: ProductOpt
                 group={{
                   kind: 'choice', id: group.id, label: group.label, display: group.lettersLayout === 'grid' ? 'grid' : 'carousel', tile: 'text', textShape: 'square',
                   values: group.letters.map((c) => ({ id: c, label: c })),
+                  labelShowsValue: group.labelShowsValue, valueOnlyLabel: group.valueOnlyLabel,
+                  labelPlacement: group.labelPlacement, centerSelected: group.centerSelected,
                 }}
                 value={state.text[group.id] ?? ''}
                 onChange={(c) => setText(group.id, c)}

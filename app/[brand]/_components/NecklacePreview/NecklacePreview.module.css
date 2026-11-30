@@ -22,3 +22,4 @@
      blocks it only when a touch starts on the necklace itself. */
   touch-action: pan-y pinch-zoom;
 }
+

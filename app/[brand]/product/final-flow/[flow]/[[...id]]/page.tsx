@@ -12,7 +12,8 @@ import { flowProductFor } from '../../../_templates'
  */
 export default async function FinalFlowPage({ params }: { params: Promise<{ brand: string; flow: string; id?: string[] }> }) {
   const { brand, flow, id } = await params
-  if (!isFinalFlow(flow) || (id && id.length > 1)) notFound()
+  // Phase 2's products have URLs of their own (/oal/product/inez-initial…)
+  if (!isFinalFlow(flow) || flow === 'phase2' || (id && id.length > 1)) notFound()
   const productId = id?.[0] !== undefined ? Number(id[0]) : flowProductFor(flow, resolveBrand(brand))
   if (productId === undefined || Number.isNaN(productId)) notFound()
   return <ProductDetailPageClient productId={productId} finalFlow={flow} />

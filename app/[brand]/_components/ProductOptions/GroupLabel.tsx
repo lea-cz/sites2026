@@ -7,8 +7,10 @@ import styles from './ProductOptions.module.css'
  * with `valueOnlyLabel`, only the value: "18K Gold Vermeil".
  */
 export function GroupLabel({ id, group, valueLabel }: { id: string; group: ChoiceGroup; valueLabel?: string }) {
+  // Image-only tiles name the picked value here; others when asked (letter tiles in full screen)
+  const named = group.tile === 'image-only' || !!group.labelShowsValue
   // Just the picked value (OAL's finish): the group's name is read, not shown
-  if (group.valueOnlyLabel && group.tile === 'image-only' && valueLabel) {
+  if (group.valueOnlyLabel && named && valueLabel) {
     return (
       <p id={id} className={styles.groupLabel}>
         <span className={styles.visuallyHidden}>{group.label}: </span>
@@ -19,7 +21,7 @@ export function GroupLabel({ id, group, valueLabel }: { id: string; group: Choic
   return (
     <p id={id} className={styles.groupLabel}>
       {group.label}
-      {group.tile === 'image-only' && valueLabel && (
+      {named && valueLabel && (
         <>
           {' — '}
           <span className={styles.groupValue}>{valueLabel}</span>

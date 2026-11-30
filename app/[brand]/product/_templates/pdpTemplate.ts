@@ -247,6 +247,16 @@ export interface PlaceholderSpec {
   }
 }
 
+/**
+ * One step of the full-screen preview: its fields. A one-field step is
+ * titled with the field's own name from the page (the material: "Material");
+ * a step of several takes `label`.
+ */
+export interface FullscreenStep {
+  label: string
+  fieldIds: number[]
+}
+
 /** One kind of piece on a charm necklace, read from a field's value. */
 export type CharmPiece =
   /** Each character of the field's text, as a letter. */
@@ -254,7 +264,7 @@ export type CharmPiece =
   /** An enamel heart in the value's color, edged in the metal. */
   | { kind: 'heart'; fieldId: number; colors: Record<string, string> }
   /** A stone set in the chain: a picture or a drawn diamond cut, sized by another field. */
-  | { kind: 'stone'; fieldId: number; stones: Record<string, StoneLook>; size?: { fieldId: number; scale: Record<string, number> } }
+  | { kind: 'stone'; fieldId: number; stones: Record<string, StoneLook>; size?: { fieldId: number; scale: Record<string, number> }; whenUnset?: StoneLook }
   /** A round metal coin with the value's symbol cut through it (a zodiac sign). */
   | { kind: 'coin'; fieldId: number; glyphs: Record<string, string> }
 
@@ -387,6 +397,11 @@ export interface PdpTemplate {
    * (finish, a count) only change the price and options.
    */
   finalPreviewEntryFieldIds?: number[]
+  /**
+   * proposed (Phase 2): the full-screen preview's steps, one per part of the
+   * necklace, in order, stepped through with the sheet's arrows.
+   */
+  fullscreenSteps?: FullscreenStep[]
   /** mockup-only: the final live preview's own step order, when it differs. */
   finalPreviewSteps?: PresentationStep[]
   /** mockup-only: the final live preview's own sample names (filling the names left empty). */

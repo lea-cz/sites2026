@@ -14,6 +14,7 @@
 import { fieldById, type CharmPiece, type NecklaceStudioEngine, type PdpTemplate, type PlaceholderSpec, type PreviewEngine, type StoneLook, type StoneSeparator } from './pdpTemplate'
 import type { PreviewInput } from './fieldState'
 import { DIAMOND, renderNecklaceStudio, type StudioStone } from './necklaceStudio'
+import type { NecklacePiece } from '../../_components/NecklacePreview'
 
 /** Output size — the PDP gallery slots are square. */
 const SIZE = 1200
@@ -360,7 +361,14 @@ function resolvePieces(pieces: CharmPiece[], input: PreviewInput): Piece[] {
       continue
     }
     const v = input.choices[p.fieldId]
-    if (!v) continue
+    if (!v) {
+      // A stone whose field is hidden still sits on the chain in its plain look (0.03 ct: a round diamond)
+      if (p.kind === 'stone' && p.whenUnset) {
+        const scale = p.size ? p.size.scale[input.choices[p.size.fieldId] ?? ''] ?? 1 : 1
+        out.push({ kind: 'stone', look: p.whenUnset, scale })
+      }
+      continue
+    }
     if (p.kind === 'heart' && p.colors[v]) out.push({ kind: 'heart', color: p.colors[v] })
     if (p.kind === 'stone' && p.stones[v]) {
       const scale = p.size ? p.size.scale[input.choices[p.size.fieldId] ?? ''] ?? 1 : 1
@@ -489,6 +497,41 @@ function buildLayers(spec: PlaceholderSpec, input: PreviewInput, fill: string, w
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
     `<g>${chain}</g><g>${glyphs.join('')}</g><g>${stoneSvg.join('')}</g></svg>`
   return { svg, gems }
+}
+
+// ─── The moving necklace's pieces (Final-Poc, V3, Phase 2) ──────────────────
+
+const toMovingStone = (look: StoneLook, scale: number): NecklacePiece =>
+  'cut' in look ? { kind: 'stone', cut: look.cut, scale } : { kind: 'stone', image: look.image, scale }
+
+/**
+ * What the moving necklace strings on its pendant, read from the same spec
+ * and input as the gallery preview: Inez's initials with the stone between
+ * them (beside a single one), or Inez Heart's initial, heart, diamond and
+ * coin. Null for a plain name necklace — the moving necklace draws the name.
+ */
+export function movingNecklacePieces(spec: PlaceholderSpec | undefined, input: PreviewInput): { pieces: NecklacePiece[]; font: string } | null {
+  if (!spec) return null
+  if (spec.charms) {
+    const pieces = resolvePieces(spec.charms.pieces, input).map((p): NecklacePiece =>
+      p.kind === 'letter' ? { kind: 'letter', char: p.char }
+        : p.kind === 'heart' ? { kind: 'heart', color: p.color }
+        : p.kind === 'coin' ? { kind: 'coin', glyph: p.glyph }
+        : toMovingStone(p.look, p.scale))
+    return pieces.length ? { pieces, font: spec.charms.font } : null
+  }
+  const layer = spec.text?.find((l) => l.perCharacter || l.separator)
+  if (!layer) return null
+  const typed = (input.texts[layer.fieldId] ?? []).map((t) => t.trim()).filter(Boolean)
+  const chars = typed.join('').replace(/\s/g, '').split('').map((c) => (layer.uppercase ? c.toUpperCase() : c))
+  if (!chars.length) return null
+  const stone = resolveStone(layer.separator, input)
+  const pieces: NecklacePiece[] = []
+  chars.forEach((char, i) => {
+    pieces.push({ kind: 'letter', char })
+    if (stone && (i < chars.length - 1 || chars.length === 1)) pieces.push(toMovingStone(stone.look, stone.scale))
+  })
+  return { pieces, font: layer.font }
 }
 
 // ─── Placeholder engine ─────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { BRANDS, getBrandMeta, resolveBrand, type BrandKey } from '../_config/brands'
-import { FINAL_FLOWS, PERSONALIZATION_FLOWS, flowPath, type FinalFlow } from '../_config/personalizationFlows'
+import { FINAL_FLOWS, PERSONALIZATION_FLOWS, PHASE2_PRODUCTS, flowPath, type FinalFlow } from '../_config/personalizationFlows'
 import { getBrandProducts } from '../../../data/products/getBrandProducts'
 import { FINAL_FLOW_COMPLEX_TEMPLATES, flowProductFor, templateProductId } from '../product/_templates'
 import styles from '../flows/Flows.module.css'
@@ -40,6 +40,12 @@ const FLOW_COPY: Record<FinalFlow, { name: string; intro: string }> = {
       'V2 with its preview / gallery switch fixed to B2: centred on the image’s bottom edge, the choice in view filled black. ' +
       'Your Personalization shows the shopper’s design, Gallery the product photos and video.',
   },
+  phase2: {
+    name: 'Full-screen personalized preview',
+    intro:
+      'Final-Poc on OAL’s two Inez necklaces, the base for Phase 2: the shopper’s design opens in full screen, ' +
+      'and each part of the necklace can be customized step by step.',
+  },
 }
 
 // The complex products: the same flows, with several options driving the preview
@@ -74,17 +80,26 @@ export default async function FinalFlowsPage() {
             <p className={styles.sectionIntro}>{FLOW_COPY[f].intro}</p>
           </div>
           <ul className={styles.row}>
-            {PERSONALIZATION_FLOWS[f].brands.map((b) => (
-              <PhoneFrame key={b} href={flowPath(b, f)} label={label(b)} title={productName(b, flowProductFor(f, b)) ?? getBrandMeta(b).label} />
-            ))}
+            {f === 'phase2'
+              // Phase 2: one frame per product, each on its own URL
+              ? Object.values(PHASE2_PRODUCTS).map((id) => (
+                  <PhoneFrame key={id} href={flowPath('oal', f, id)} label={label('oal')} title={productName('oal', id) ?? getBrandMeta('oal').label} />
+                ))
+              : PERSONALIZATION_FLOWS[f].brands.map((b) => (
+                  <PhoneFrame key={b} href={flowPath(b, f)} label={label(b)} title={productName(b, flowProductFor(f, b)) ?? getBrandMeta(b).label} />
+                ))}
           </ul>
 
-          <h3 className={styles.subTitle}>Complex products, same flow</h3>
-          <ul className={styles.row}>
-            {COMPLEX.map(({ brand: b, id }) => (
-              <PhoneFrame key={b} href={flowPath(b, f, id)} label={label(b)} title={productName(b, id) ?? getBrandMeta(b).label} />
-            ))}
-          </ul>
+          {f !== 'phase2' && (
+            <>
+              <h3 className={styles.subTitle}>Complex products, same flow</h3>
+              <ul className={styles.row}>
+                {COMPLEX.map(({ brand: b, id }) => (
+                  <PhoneFrame key={b} href={flowPath(b, f, id)} label={label(b)} title={productName(b, id) ?? getBrandMeta(b).label} />
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       ))}
     </main>

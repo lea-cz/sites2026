@@ -68,6 +68,8 @@ export const FLOW_TEMPLATE_BY_BRAND: Record<PersonalizationFlow, Partial<Record<
   v2: FINAL_FLOW_TEMPLATES,
   v3: FINAL_FLOW_TEMPLATES,
   poc: FINAL_FLOW_TEMPLATES,
+  // Phase 2: Final-Poc on OAL's Inez necklace
+  phase2: { oal: 'oal-inez' },
 }
 
 /** The product id a personalization flow's page renders for this theme. */

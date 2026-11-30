@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useOptionIcons } from './useOptionIcons'
 import styles from './ProductOptions.module.css'
 
@@ -11,6 +11,10 @@ export interface ScrollRowProps {
   rowProps?: React.HTMLAttributes<HTMLDivElement>
   /** Extra class for the row (per-tile slide widths). */
   rowClassName?: string
+  /** The label under the row, on its own (no arrows) — the selected value named below it */
+  labelBelow?: boolean
+  /** Keep this child in the middle of the row: scrolled there on each change, either end able to reach it */
+  centerIndex?: number
   children: ReactNode
 }
 
@@ -18,7 +22,7 @@ export interface ScrollRowProps {
  * One horizontal row that scrolls with CSS scroll-snap (swipe on touch).
  * ← → arrows appear only when the row overflows, and disable at either end.
  */
-export function ScrollRow({ label, rowProps, rowClassName, children }: ScrollRowProps) {
+export function ScrollRow({ label, rowProps, rowClassName, labelBelow = false, centerIndex, children }: ScrollRowProps) {
   const { ArrowIcon } = useOptionIcons()
   const rowRef = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ overflows: false, atStart: true, atEnd: true })
@@ -47,6 +51,35 @@ export function ScrollRow({ label, rowProps, rowClassName, children }: ScrollRow
     }
   }, [measure])
 
+  // Centre the picked child: pad the row so its ends can reach the middle (only
+  // when it overflows — a short row is simply centred), then scroll to it
+  const centered = useRef(false)
+  const centre = useCallback(() => {
+    const el = rowRef.current
+    if (!el || centerIndex === undefined || centerIndex < 0) return
+    const items = Array.from(el.children) as HTMLElement[]
+    const target = items[centerIndex]
+    if (!target) return
+    el.style.paddingLeft = ''
+    el.style.paddingRight = ''
+    if (el.scrollWidth > el.clientWidth + 1) {
+      el.style.paddingLeft = `${(el.clientWidth - items[0].offsetWidth) / 2}px`
+      el.style.paddingRight = `${(el.clientWidth - items[items.length - 1].offsetWidth) / 2}px`
+    }
+    const left = target.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft
+    el.scrollTo({ left: left - (el.clientWidth - target.offsetWidth) / 2, behavior: centered.current ? 'smooth' : 'auto' })
+    centered.current = true
+  }, [centerIndex])
+  useLayoutEffect(() => { centre() }, [centre])
+  useEffect(() => {
+    if (centerIndex === undefined) return
+    const el = rowRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => centre())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [centre, centerIndex])
+
   const scroll = (direction: 1 | -1) => {
     const el = rowRef.current
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' })
@@ -54,7 +87,7 @@ export function ScrollRow({ label, rowProps, rowClassName, children }: ScrollRow
 
   return (
     <div className={styles.group}>
-      <div className={styles.labelRow}>
+      {!labelBelow && <div className={styles.labelRow}>
         {label}
         {edges.overflows && (
           <div className={styles.arrows}>
@@ -78,10 +111,11 @@ export function ScrollRow({ label, rowProps, rowClassName, children }: ScrollRow
             </button>
           </div>
         )}
-      </div>
+      </div>}
       <div ref={rowRef} {...rowProps} className={`${styles.scrollRow} ${rowClassName ?? ''}`}>
         {children}
       </div>
+      {labelBelow && <div className={styles.labelRow}>{label}</div>}
     </div>
   )
 }

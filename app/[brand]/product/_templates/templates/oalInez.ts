@@ -166,6 +166,13 @@ export const oalInez: PdpTemplate = {
   // preview too, as the initial does
   finalPreviewEntryFieldIds: [302, 310, 303, 311],
 
+  // Phase 2's full screen: the material, the initials, the stone
+  fullscreenSteps: [
+    { label: 'Material',fieldIds: [301] },
+    { label: 'Initials', fieldIds: [307, 305] },
+    { label: 'Stone',    fieldIds: [302, 310, 303, 311] },
+  ],
+
   flow: {
     // V5 (Jewelry) unless the link names another version
     defaultPlacement: 'jewelry',

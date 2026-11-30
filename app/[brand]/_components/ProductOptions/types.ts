@@ -44,6 +44,12 @@ export interface ChoiceGroup {
   priceBelow?: boolean
   /** Text tiles drawn as squares, one character each (a row of letters). */
   textShape?: 'pill' | 'square'
+  /** Name the picked value in the label, as image-only tiles do ("1st initial — F"); with `valueOnlyLabel`, only the value. */
+  labelShowsValue?: boolean
+  /** Where the label sits: over the row (default), under it, or only for screen readers. */
+  labelPlacement?: 'above' | 'below' | 'none'
+  /** Carousel: the picked value scrolls to the middle of the row, and either end can reach it. */
+  centerSelected?: boolean
 }
 
 export interface TextInputGroup {
@@ -59,6 +65,12 @@ export interface TextInputGroup {
   letters?: string[]
   /** The letter tiles in one scrolling row (default) or an open grid that wraps. */
   lettersLayout?: 'row' | 'grid'
+  /** Letter tiles: the label names the picked letter — "1st initial — F", or with `valueOnlyLabel` just "F". */
+  labelShowsValue?: boolean
+  valueOnlyLabel?: boolean
+  /** Letter tiles: as on a choice group. */
+  labelPlacement?: 'above' | 'below' | 'none'
+  centerSelected?: boolean
 }
 
 export interface AddonItem {

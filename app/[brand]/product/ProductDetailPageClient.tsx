@@ -56,12 +56,13 @@ import { MusicMemoriesCustomizer } from './MusicMemoriesCustomizer'
 import { LivePreviewNote, TemplateCustomizer } from './TemplateCustomizer'
 import { SliderGallery } from './SliderGallery'
 import { renderedTemplateFor, type GalleryDisplay } from './_templates'
-import { withExternalEngine } from './_templates/previewEngine'
+import { movingNecklacePieces, placeholderSpecOf, withExternalEngine } from './_templates/previewEngine'
+import type { PreviewInput } from './_templates/fieldState'
 import { AIPreviewCustomizer } from '../_components/AIPreviewCustomizer'
 import { ProductOptions, useProductOptions } from '../_components/ProductOptions'
 import type { OptionGroup, SelectedOption } from '../_components/ProductOptions'
 import { OPTION_GROUPS, OPTIONS_SHOWCASE_PRODUCT_ID, optionsShowcaseProduct } from './[id]/_data/optionGroups'
-import { flowPath, isV2Flow, type FinalFlow } from '../_config/personalizationFlows'
+import { flowPath, isPocFlow, isV2Flow, type FinalFlow } from '../_config/personalizationFlows'
 import { isNestedDrawerProduct, personalizeFlowFor, readGalleryLayout, readNestedDescriptionState, readPersonalizePlacement, readNestedItemOn, readMaterialDisplay, readNestedDrawerCount, readStepsLayout, readGallerySwitch, readDesktopGallery, type GallerySwitch } from '../_config/demoParams'
 import type { DiamondSetting, PersonalizeFields, PersonalizeFlow } from '../_config/demoParams'
 
@@ -73,18 +74,12 @@ const MUSIC_MEMORIES_PRODUCT_IDS = new Set([1, 16, 17, 19])
 const AI_PREVIEW_PRODUCT_IDS = new Set([2])
 import styles from './ProductDetailPage.module.css'
 import { Great_Vibes } from 'next/font/google'
-import { NecklacePreview, type Metal } from '../_components/NecklacePreview'
+import { NecklacePreview, metalForMaterial } from '../_components/NecklacePreview'
 
 // The moving name necklace's engraving (the real script isn't in the project yet)
 const greatVibes = Great_Vibes({ weight: '400', subsets: ['latin'], display: 'swap', preload: false })
 
-/** A material's label to the necklace's metal: rose gold, silver / white gold, else yellow gold */
-function metalFor(material: string | null): Metal {
-  const m = (material ?? '').toLowerCase()
-  if (m.includes('rose')) return 'rose'
-  if (m.includes('silver') || m.includes('white')) return 'silver'
-  return 'gold'
-}
+const metalFor = metalForMaterial
 
 const BRAND_ICONS = {
   oal: oalIcons,
@@ -2493,9 +2488,12 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   // The shopper's own text in a field (the sample's doesn't count)
   const [ownText, setOwnText] = useState(false)
   // The name as typed and the material picked (the moving name necklace)
-  const [engraving, setEngraving] = useState<{ text: string; material: string | null }>({ text: '', material: null })
+  const [engraving, setEngraving] = useState<{ text: string; material: string | null; input?: PreviewInput }>({ text: '', material: null })
   // The shopper has grabbed the moving necklace: "Drag to move" has done its job
   const [necklaceGrabbed, setNecklaceGrabbed] = useState(false)
+  // Phase 2: the design in full screen
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const closeFullscreen = useCallback(() => setFullscreenOpen(false), [])
   // The desktop gallery — the desktop sticky bar comes up once it's scrolled past
   const galleryRef = useRef<HTMLDivElement>(null)
   // The Drawer demo's charm count and description come from the header's
@@ -2528,7 +2526,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   // TGR and OAL lead every desktop PDP with Hero + grid (photo first)
   // (Final-Poc and V3: Hero + grid on every theme, the hero only once there's a preview)
   const desktopGallery: GalleryDisplay = galleryOverride
-    ?? (brand === 'tgr' || brand === 'oal' || ((finalFlow === 'poc' || finalFlow === 'v3') && template) ? 'heroGridPhotoFirst' : template?.gallery.desktop)
+    ?? (brand === 'tgr' || brand === 'oal' || ((isPocFlow(finalFlow) || finalFlow === 'v3') && template) ? 'heroGridPhotoFirst' : template?.gallery.desktop)
     ?? (brand === 'lal' ? 'sideScroll' : 'grid')
   // `replaceHero`: the preview takes the first photo's place — that photo is
   // for category pages; the PDP leads with the preview itself
@@ -2705,7 +2703,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   }, [typingField])
   const galleryCompact = compactWhileTyping && !!typingField && keyboardOpen
   // LAL on Final-Poc and V3: no preview / photos switch (its preview swipes with the photos)
-  const lalFinalCarousel = brand === 'lal' && (finalFlow === 'poc' || finalFlow === 'v3')
+  const lalFinalCarousel = brand === 'lal' && (isPocFlow(finalFlow) || finalFlow === 'v3')
   useEffect(() => {
     const el = mobileGalleryRef.current
     if (!typingField || !galleryCompact || !el) return
@@ -2828,15 +2826,33 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
     : undefined
   // Final-Poc and V3: once the name necklace is in view, a pill under it says
   // it can be handled — not on LAL (its preview swipes with the photos)
-  const movingNecklace = (finalFlow === 'poc' || finalFlow === 'v3') && brand !== 'lal'
+  const movingNecklace = (isPocFlow(finalFlow) || finalFlow === 'v3') && brand !== 'lal'
   const previewHint = movingNecklace
     ? <span className={`${styles.previewHint} ${necklaceGrabbed ? styles.previewHintGone : ''}`}><icons.DragIcon size={24} />Drag to move</span>
     : undefined
   // …and the preview itself: the name necklace on a live chain, hanging and
   // swinging, that the shopper can drag — once they've typed a name
-  const previewContent = movingNecklace && engraving.text
-    ? <NecklacePreview name={engraving.text} metal={metalFor(engraving.material)} fontFamily={greatVibes.style.fontFamily} onFirstInteract={() => setNecklaceGrabbed(true)} />
+  // Inez and Inez Heart: the stones, heart and coin strung with the initials,
+  // in the product's own letters — read from what the gallery preview draws
+  const necklacePieces = useMemo(
+    () => (movingNecklace && template && engraving.input ? movingNecklacePieces(placeholderSpecOf(template), engraving.input) : null),
+    [movingNecklace, template, engraving.input],
+  )
+  const movingPreview = movingNecklace && engraving.text
+    ? <NecklacePreview name={engraving.text} pieces={necklacePieces?.pieces} metal={metalFor(engraving.material)} fontFamily={necklacePieces?.font ?? greatVibes.style.fontFamily} onFirstInteract={() => setNecklaceGrabbed(true)} />
     : undefined
+  // Phase 2: an arrow at the bottom right opens the design in full screen
+  const fullscreenOffered = finalFlow === 'phase2' && !!template?.fullscreenSteps
+  const previewContent = movingPreview && fullscreenOffered
+    ? (
+      <div className={styles.previewExpandable}>
+        {movingPreview}
+        <button type="button" className={styles.previewExpand} onClick={() => setFullscreenOpen(true)} aria-label="View your design in full screen" aria-haspopup="dialog">
+          <icons.ResizeIcon size={24} />
+        </button>
+      </div>
+    )
+    : movingPreview
 
   // Companion products for the Nested Items section, shaped for the quick-add
   // panel (reuses the category-page adapter). The inline list shows one other
@@ -2956,8 +2972,8 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
             hideDots={galleryCompact}
             PlayIcon={icons.PlayIcon}
             gallerySwitch={(isV2Flow(finalFlow) || finalFlow === 'v3') && !lalFinalCarousel ? {
-              style: finalFlow === 'poc' || finalFlow === 'v3' ? 'stack' : readGallerySwitch(searchParams),
-              poc: finalFlow === 'poc' || finalFlow === 'v3',
+              style: isPocFlow(finalFlow) || finalFlow === 'v3' ? 'stack' : readGallerySwitch(searchParams),
+              poc: isPocFlow(finalFlow) || finalFlow === 'v3',
               GalleryIcon: icons.ImageIcon,
               // Typing brings the preview to the front (V3: once their own name is in)
               typing: galleryCompact || (finalFlow === 'v3' && !!typingField && ownText),
@@ -2998,7 +3014,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
             : desktopGallery === 'overlayThumbs'
               ? <OverlayThumbsGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={slotPreview} ribbons={previewRibbons} previewNote={previewNote} />
             : desktopGallery === 'heroGrid' || desktopGallery === 'heroGridPhotoFirst'
-              ? <HeroGridGallery images={heroImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={heroPreview} ribbons={heroRibbons} previewNote={previewNote} previewHint={previewHint} previewContent={previewContent} revealHero={(finalFlow === 'poc' || finalFlow === 'v3') && readDesktopGallery(searchParams) === 'grid'} cornerRibbon={heroCornerRibbon} />
+              ? <HeroGridGallery images={heroImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={heroPreview} ribbons={heroRibbons} previewNote={previewNote} previewHint={previewHint} previewContent={previewContent} revealHero={(isPocFlow(finalFlow) || finalFlow === 'v3') && readDesktopGallery(searchParams) === 'grid'} cornerRibbon={heroCornerRibbon} />
             : desktopGallery === 'stickyHero'
               ? <OALDesktopGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} />
               : <DesktopGallery images={galleryImages} modelImages={modelImages} name={product.name} rootRef={galleryRef} livePreview={template ? slotPreview : undefined} ribbons={previewRibbons} previewNote={previewNote} />
@@ -3032,6 +3048,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
               onPersonalizedChange={setPreviewPersonalized}
               onOwnTextChange={setOwnText}
               onEngravingChange={setEngraving}
+              fullscreen={fullscreenOffered ? { open: fullscreenOpen, onClose: closeFullscreen } : undefined}
               previewLabel={previewDock ? 'Your name, in our signature script – see it as you type' : undefined}
               placement={placement}
               headerSlot={headerAbove ? headerSlot : null}

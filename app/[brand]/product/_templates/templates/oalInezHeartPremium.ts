@@ -5,8 +5,8 @@ import type { PdpTemplate } from '../pdpTemplate'
  * chain: an initial, an enamel heart, a diamond and a zodiac coin.
  *
  * Opens on V5 (Jewelry): the finish on the page; Personalize holds what makes
- * it theirs — the initial (an open grid of letter tiles) and the zodiac sign
- * (an open grid of sign tiles); Customize the rest — the diamond's size, the heart's color, the
+ * it theirs — the initial (a dropdown opening an A–Z keyboard) and the zodiac
+ * sign (a dropdown list); Customize the rest — the diamond's size, the heart's color, the
  * diamond's shape (each cut drawn, named under it) and the size, stated
  * (16" + 2", one size). 15% off every finish.
  *
@@ -58,15 +58,15 @@ export const oalInezHeartPremium: PdpTemplate = {
       ],
     },
     {
-      // The initial: one letter, from an open grid of square tiles
+      // The initial: one letter, from a dropdown that opens a keyboard of A–Z (as Inez's)
       fieldId: 401, name: 'Initial', cartName: 'Initial', type: 'text', displayType: 'text', order: 2, isRequired: true,
-      textMinLength: 1, textMaxLength: 1,
-      letterChoices: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], letterLayout: 'grid',
+      textMinLength: 1, textMaxLength: 1, keyboard: true,
+      letterChoices: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
       pricing: 'none', affectsPreview: true,
     },
     {
-      // An open grid of text tiles: the sign and its name ("♋ Cancer")
-      fieldId: 402, name: 'Zodiac sign', cartName: 'Zodiac Sign', type: 'selection', displayType: 'grid', order: 3, isRequired: true,
+      // A dropdown list: the sign and its name ("♋ Cancer")
+      fieldId: 402, name: 'Zodiac sign', cartName: 'Zodiac Sign', type: 'selection', displayType: 'visual_dropdown_list', order: 3, isRequired: true,
       pricing: 'none', affectsPreview: true, defaultValueId: 'cancer',
       values: ZODIAC.map((z) => ({ id: z.id, label: `${z.glyph}\uFE0E ${z.label.replace(/ \(.*\)$/, '')}` })),
     },
@@ -89,9 +89,10 @@ export const oalInezHeartPremium: PdpTemplate = {
       ],
     },
     {
-      // Each cut drawn, its name under it
+      // Each cut drawn, its name under it — only for the 0.3 ct: the 0.03 ct is a round stone
       fieldId: 405, name: 'Diamond shape', cartName: 'Diamond Shape', type: 'selection', displayType: 'grid', order: 6, isRequired: true,
       pricing: 'none', affectsPreview: true, defaultValueId: 'round',
+      visibleWhen: { fieldId: 403, valueIds: ['0.3'] },
       values: [
         { id: 'round',   label: 'Round',   image: '/images/charms/inez/cut-round.svg' },
         { id: 'oval',    label: 'Oval',    image: '/images/charms/inez/cut-oval.svg' },
@@ -135,6 +136,8 @@ export const oalInezHeartPremium: PdpTemplate = {
               kind: 'stone', fieldId: 405,
               stones: { round: { cut: 'round' }, oval: { cut: 'oval' }, emerald: { cut: 'emerald' } },
               size: { fieldId: 403, scale: { '0.03': 0.8, '0.3': 1.25 } },
+              // The 0.03 ct has no shape to pick: a round stone
+              whenUnset: { cut: 'round' },
             },
             { kind: 'coin', fieldId: 402, glyphs: Object.fromEntries(ZODIAC.map((z) => [z.id, z.glyph])) },
           ],
@@ -142,6 +145,15 @@ export const oalInezHeartPremium: PdpTemplate = {
       },
     },
   },
+
+  // Phase 2's full screen: the material, then each piece left to right
+  fullscreenSteps: [
+    { label: 'Material',fieldIds: [400] },
+    { label: 'Initial', fieldIds: [401] },
+    { label: 'Heart',   fieldIds: [404] },
+    { label: 'Diamond', fieldIds: [403, 405] },
+    { label: 'Zodiac',  fieldIds: [402] },
+  ],
 
   flow: {
     // V5 (Jewelry) unless the link names another version

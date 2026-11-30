@@ -1,0 +1,320 @@
+/* Phase 2: the design in full screen — the preview's ground, the necklace,
+   a sheet at the bottom. Always in the DOM: it fades, the sheet slides. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  /* The ground the necklace is drawn on (its canvas multiplies onto it) */
+  background: var(--live-preview-background, var(--colors-card-image-bg));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition-base), visibility 0s linear 250ms;
+}
+
+.rootOpen {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--transition-base), visibility 0s;
+}
+
+/* The product and its price top left, the X (and Done) top right, their tops level */
+.topBar {
+  position: absolute;
+  top: var(--spacing-sm);
+  left: var(--spacing-sm);
+  right: var(--spacing-sm);
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  pointer-events: none;
+}
+
+.topBar > * { pointer-events: auto; }
+
+/* The name over its price, 4px apart */
+.product {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xxxs);
+}
+
+.productName {
+  margin: 0;
+  color: var(--colors-text);
+  font-family:    var(--typography-rules-text1-font-family);
+  font-size:      var(--typography-rules-text1-font-size);
+  line-height:    var(--typography-rules-text1-line-height);
+  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
+  text-transform: var(--typography-rules-text1-text-transform, none);
+  font-weight:    var(--typography-rules-text1-font-weight, normal);
+}
+
+/* The selling price: text2, in the theme's selling-price color */
+.productPrice {
+  margin: 0;
+  color: var(--colors-price-selling);
+  font-family:    var(--typography-rules-text2-font-family);
+  font-size:      var(--typography-rules-text2-font-size);
+  line-height:    var(--typography-rules-text2-line-height);
+  letter-spacing: var(--typography-rules-text2-letter-spacing, normal);
+  text-transform: var(--typography-rules-text2-text-transform, none);
+  font-weight:    var(--typography-rules-text2-font-weight, normal);
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  flex: none;
+  /* The X's tap room sits outside its icon: pull it out so the icon lines up with the name */
+  margin: calc(var(--spacing-xxs) * -1) calc(var(--spacing-xxs) * -1) 0 0;
+}
+
+/* Just the X, with room around it to tap */
+.close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-xxs);
+  background: none;
+  color: var(--colors-text);
+  border: 0;
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+}
+
+.close:hover { opacity: 0.6; }
+
+
+/* The necklace, as large as the room above the sheet allows */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* The necklace in the middle of the room left: its chain comes in from the sides */
+  align-items: center;
+  justify-content: center;
+  /* The necklace fits the room left above the sheet, as the sheet grows and shrinks */
+  container-type: size;
+}
+
+.stageFrame {
+  width: min(100cqw, 100cqh);
+  max-width: 64rem;
+}
+
+/* ── The sheet ─────────────────────────────────────────────────────────── */
+
+.sheet {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  max-height: 60dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm) calc(var(--spacing-sm) + env(safe-area-inset-bottom));
+  background: var(--colors-background);
+  color: var(--colors-text);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  box-shadow: var(--shadow-md);
+  transform: translateY(100%);
+  transition: transform var(--transition-base);
+}
+
+.sheetOpen { transform: translateY(0); }
+
+@media (min-width: 768px) {
+  .sheet {
+    margin-bottom: var(--spacing-md);
+    border-radius: var(--radius-panel);
+    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+  }
+}
+
+.handle {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xxxs) 0 var(--spacing-xxs);
+  background: none;
+  color: var(--colors-text);
+  border: 0;
+  cursor: grab;
+  /* The handle takes the swipe, not the page */
+  touch-action: none;
+}
+
+.handleBar {
+  width: var(--spacing-xl);
+  height: var(--spacing-xxxs);
+  border-radius: var(--radius-full);
+  background: var(--border-color);
+}
+
+.handleTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  font-family:    var(--typography-rules-paragraph3-font-family);
+  font-size:      var(--typography-rules-paragraph3-font-size);
+  line-height:    var(--typography-rules-paragraph3-line-height);
+  letter-spacing: var(--typography-rules-paragraph3-letter-spacing, normal);
+  text-transform: var(--typography-rules-paragraph3-text-transform, none);
+  font-weight:    var(--typography-rules-paragraph3-font-weight, normal);
+}
+
+/* The list of steps: each part's name, what's chosen, an arrow */
+.stepList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  animation: stepIn var(--transition-base) both;
+}
+
+.stepList li + li { border-top: var(--border-width) solid var(--border-color); }
+
+.stepRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  width: 100%;
+  padding: var(--spacing-sm) 0;
+  background: none;
+  color: var(--colors-text);
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stepRowLabel {
+  flex: 1;
+  font-family:    var(--typography-rules-text2-font-family);
+  font-size:      var(--typography-rules-text2-font-size);
+  line-height:    var(--typography-rules-text2-line-height);
+  letter-spacing: var(--typography-rules-text2-letter-spacing, normal);
+  text-transform: var(--typography-rules-text2-text-transform, none);
+  font-weight:    var(--typography-rules-text2-font-weight, normal);
+}
+
+.stepRowValue {
+  color: var(--colors-text-secondary);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+}
+
+.stepRowArrow { flex: none; }
+
+/* Done, under the list of steps: full width */
+.cta { width: 100%; }
+
+/* A step */
+
+
+/* The title row: the title centred, the checkmark (once every step's been seen) at its right */
+.stepHead {
+  position: relative;
+}
+
+.stepDone {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-xxs);
+  margin-right: calc(var(--spacing-xxs) * -1);
+  background: none;
+  color: var(--colors-text);
+  border: 0;
+  cursor: pointer;
+  animation: stepIn var(--transition-base) both;
+}
+
+/* The title and its place, centred over the step */
+.stepTitle {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--spacing-xxs);
+  font-family:    var(--typography-rules-paragraph3-font-family);
+  font-size:      var(--typography-rules-paragraph3-font-size);
+  line-height:    var(--typography-rules-paragraph3-line-height);
+  letter-spacing: var(--typography-rules-paragraph3-letter-spacing, normal);
+  text-transform: var(--typography-rules-paragraph3-text-transform, none);
+  font-weight:    var(--typography-rules-paragraph3-font-weight, normal);
+}
+
+/* Its place among the steps: "1/5" */
+.stepCount {
+  color: var(--colors-text-secondary);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+}
+
+/* The arrows in the bottom corners: back left, next right */
+.stepNav {
+  display: flex;
+  justify-content: space-between;
+  /* 8px under the selections: the sheet spaces its parts 16px apart */
+  margin-top: calc(var(--spacing-xxs) * -1);
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--spacing-xl) - var(--spacing-xxxs));
+  height: calc(var(--spacing-xl) - var(--spacing-xxxs));
+  background: none;
+  color: var(--colors-text);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: opacity var(--transition-fast), border-color var(--transition-fast);
+}
+
+.arrow:hover:not(:disabled) { border-color: var(--border-strong); }
+
+.arrow:disabled { opacity: 0.3; cursor: default; }
+
+.arrowBack svg { transform: scaleX(-1); }
+
+/* The step's fields: as on the page, scrolling if they run long */
+.stepBody {
+  min-height: 0;
+  overflow-y: auto;
+  /* Room on top for the selected ring around a circle (it sits just outside it) */
+  padding: var(--spacing-xxxs) 0 0;
+  animation: stepIn var(--transition-base) both;
+}
+
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(var(--spacing-xxs)); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root, .sheet { transition: none; }
+  .stepBody { animation: none; }
+}
