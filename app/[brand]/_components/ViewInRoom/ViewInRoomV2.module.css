@@ -1,0 +1,265 @@
+/* ── View in Room V2 — Google model-viewer ───────────────────────────────────
+   The page: the framed print in 3D, facing the shopper (it doesn't turn), a
+   button into the phone's own AR, and the customizer below.
+   In AR on Android (WebXR), our size and frame controls sit over the camera. */
+
+.root {
+  --v2-glass: color-mix(in srgb, var(--colors-text) 62%, transparent);
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  background: var(--colors-background);
+  color: var(--colors-text);
+  overscroll-behavior: none;
+}
+
+.topBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-bottom: var(--border-width) solid var(--border-color);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--colors-text);
+  cursor: pointer;
+  font-family:    var(--typography-rules-text2-font-family);
+  font-size:      var(--typography-rules-text2-font-size);
+  line-height:    var(--typography-rules-text2-line-height);
+  font-weight:    var(--typography-rules-text2-font-weight, normal);
+  letter-spacing: var(--typography-rules-text2-letter-spacing, normal);
+  text-transform: var(--typography-rules-text2-text-transform, none);
+}
+
+.backIcon { transform: scaleX(-1); }
+
+.badge {
+  padding: var(--spacing-xxxs) var(--spacing-xxs);
+  border-radius: var(--radius-sm);
+  background: var(--colors-surface-primary);
+  color: var(--colors-text-secondary);
+  font-family:    var(--typography-rules-caption1-font-family);
+  font-size:      var(--typography-rules-caption1-font-size);
+  line-height:    var(--typography-rules-caption1-line-height);
+  font-weight:    var(--typography-rules-caption1-font-weight, normal);
+  letter-spacing: var(--typography-rules-caption1-letter-spacing, normal);
+  text-transform: var(--typography-rules-caption1-text-transform, none);
+}
+
+.note,
+.small {
+  margin: var(--spacing-xxs) var(--spacing-sm) 0;
+  color: var(--colors-text-secondary);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+}
+
+.small { margin: var(--spacing-xxs) 0 0; text-align: center; }
+
+/* ── The 3D preview ──────────────────────────────────────────────────────── */
+.stage {
+  flex: none;
+  position: relative;
+  height: 38vh;
+  min-height: 220px;
+  background: var(--colors-card-image-bg, var(--colors-surface-primary));
+}
+
+.viewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  --poster-color: transparent;
+}
+
+.hiddenSlot { display: none; }
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-md);
+  text-align: center;
+  color: var(--colors-text-secondary);
+  font-family:    var(--typography-rules-text1-font-family);
+  font-size:      var(--typography-rules-text1-font-size);
+  line-height:    var(--typography-rules-text1-line-height);
+  font-weight:    var(--typography-rules-text1-font-weight, normal);
+  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
+  text-transform: var(--typography-rules-text1-text-transform, none);
+}
+
+.realSize {
+  position: absolute;
+  left: 50%;
+  bottom: var(--spacing-xs);
+  transform: translateX(-50%);
+  padding: var(--spacing-xxxs) var(--spacing-xs);
+  border-radius: var(--radius-full);
+  background: var(--colors-background);
+  white-space: nowrap;
+  pointer-events: none;
+  font-family:    var(--typography-rules-caption1-font-family);
+  font-size:      var(--typography-rules-caption1-font-size);
+  line-height:    var(--typography-rules-caption1-line-height);
+  font-weight:    var(--typography-rules-caption1-font-weight, normal);
+  letter-spacing: var(--typography-rules-caption1-letter-spacing, normal);
+  text-transform: var(--typography-rules-caption1-text-transform, none);
+}
+
+.ctaWrap {
+  flex: none;
+  padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-xs);
+}
+
+.primary {
+  width: 100%;
+  height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xxs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--colors-brand-default-primary);
+  color: var(--colors-text);
+  cursor: pointer;
+  font-family:    var(--typography-rules-button1-font-family);
+  font-size:      var(--typography-rules-button1-font-size);
+  line-height:    var(--typography-rules-button1-line-height);
+  font-weight:    var(--typography-rules-button1-font-weight, normal);
+  letter-spacing: var(--typography-rules-button1-letter-spacing, normal);
+  text-transform: var(--typography-rules-button1-text-transform, none);
+}
+
+.primary:disabled {
+  background: var(--colors-surface-disabled);
+  color: var(--colors-text-disabled);
+  cursor: default;
+}
+
+/* ── The customizer ──────────────────────────────────────────────────────── */
+.sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--border-width) solid var(--border-color);
+}
+
+.sheetHeader {
+  flex: none;
+  padding: var(--spacing-xs) var(--spacing-sm) 0;
+}
+
+.sheetScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--spacing-sm) var(--spacing-md);
+}
+
+/* ── In AR (Android, WebXR): our controls over the camera ────────────────── */
+.arControls {
+  display: none;
+  position: absolute;
+  left: var(--spacing-xs);
+  right: var(--spacing-xs);
+  bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+  flex-direction: column;
+  gap: var(--spacing-xxs);
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-md);
+  background: var(--v2-glass);
+  color: var(--colors-text-inverse);
+}
+
+.viewer[ar-status="session-started"] .arControls,
+.viewer[ar-status="object-placed"] .arControls { display: flex; }
+
+.arRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.arLabel {
+  flex: none;
+  width: 44px;
+  font-family:    var(--typography-rules-text4-font-family);
+  font-size:      var(--typography-rules-text4-font-size);
+  line-height:    var(--typography-rules-text4-line-height);
+  font-weight:    var(--typography-rules-text4-font-weight, normal);
+  letter-spacing: var(--typography-rules-text4-letter-spacing, normal);
+  text-transform: var(--typography-rules-text4-text-transform, none);
+}
+
+.arChips {
+  display: flex;
+  gap: var(--spacing-xxs);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.arChip {
+  flex: none;
+  height: 36px;
+  padding: 0 var(--spacing-xs);
+  border: var(--border-width) solid var(--colors-text-inverse);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--colors-text-inverse);
+  white-space: nowrap;
+  cursor: pointer;
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+}
+
+.arChipOn {
+  background: var(--colors-background);
+  color: var(--colors-text);
+}
+
+.arSwatch {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--colors-text-inverse);
+  border-radius: var(--radius-full);
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.arSwatchOn { box-shadow: 0 0 0 2px var(--colors-text), 0 0 0 4px var(--colors-text-inverse); }
+
+.arPrice {
+  text-align: center;
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+}

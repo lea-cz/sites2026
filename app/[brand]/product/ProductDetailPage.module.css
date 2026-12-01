@@ -213,6 +213,13 @@
 .mobileGalleryAnchor {
   scroll-margin-top: var(--layout-header-height);
 }
+/* Holds the gallery's View in Room button (the sticky variant is positioned already) */
+.mobileGalleryAnchor:not(.mobileGallerySticky) { position: relative; }
+
+/* Music Memories: View in Room on the mobile gallery, over the image's bottom
+   right (above the progress bar). Desktop has its own, on the main image. */
+.galleryViewInRoom { bottom: calc(var(--spacing-sm) + var(--spacing-xxs)); }
+@media (min-width: 1024px) { .galleryViewInRoom { display: none; } }
 
 /* V2 (mobile): the product header above the gallery */
 .headerAbove {

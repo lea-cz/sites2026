@@ -1353,7 +1353,8 @@ function LALDesktopGallery({ images, modelImages, name, livePreview, rootRef, ri
           ? <RibbonStack items={ribbons} />
           : <span className={styles.livePreviewRibbon}>Live Preview</span>)}
         {showRibbon && previewNote && <div className={styles.livePreviewNote}>{previewNote}</div>}
-        {showRibbon && previewAction}
+        {/* On the first image from the start — the product photo, then the live preview */}
+        {activeIdx === 0 && previewAction}
         <img src={allImages[activeIdx]} alt={name} className={galleryImageClass(styles.oalGalleryImage, allImages[activeIdx], modelImages)} loading="eager" />
       </div>
     </div>
@@ -2936,6 +2937,10 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
                 .filter((src) => ![product.image, product.hoverImage, ...(product.galleryImages ?? []).filter((g) => !g.repeat).map((g) => g.src)].includes(src)),
             } : undefined}
           />
+          {/* Music Memories: View in Room on the gallery from the start, before any personalization */}
+          {isMusicMemories && (
+            <ViewInRoomButton Icon={'ViewInRoomIcon' in icons ? icons.ViewInRoomIcon : undefined} collapse={false} className={styles.galleryViewInRoom} onClick={() => setViewInRoomRequest((n) => n + 1)} />
+          )}
         </div>
         {previewDock && (
           <PreviewDock src={slotPreview} active={!!slotPreview && !addedToBag && dockReady} galleryRef={mobileGalleryRef} anchorFieldIds={dockAnchorFieldIds} ribbon={template?.livePreview.ribbon ?? 'Your Personalization'} RibbonIcon={icons.AiMagicIcon} CaretIcon={icons.DropdownIcon} untilTop={finalFlow === 'v3'} />
