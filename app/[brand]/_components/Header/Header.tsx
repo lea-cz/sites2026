@@ -30,6 +30,8 @@ import { isFinalFlow, personalizationFlowOf } from '../../_config/personalizatio
 import { isNestedDrawerProduct, isFreePreviewProduct, readToplineMode, TOPLINE_PROMO } from '../../_config/demoParams'
 import { CartNoteToggle } from './CartNoteToggle'
 import { UspStripToggle } from './UspStripToggle'
+import { ArVersionToggle } from './ArVersionToggle'
+import { MUSIC_MEMORIES_PRODUCT_IDS } from '../../_config/viewInRoomDemo'
 import { FlowControls } from '../FloatingCart/FlowControls'
 import { Topline, type ToplineProps } from '../Topline'
 import { getBrandFromPathname, getBrandHomePath, resolveBrand, type BrandKey } from '../../_config/brands'
@@ -222,9 +224,11 @@ export function Header({
   // The free-preview bag note's V1/V2 — on its product's page, and on the bag
   // page while a line in the bag carries a note
   const isFreePreviewPdp = !!productIdMatch && isFreePreviewProduct(brandSegment, Number(productIdMatch[1]))
+  // Music Memories: which View in Room the page's button opens, V1 or V2
+  const isViewInRoomPdp = brandSegment === 'lal' && !!productIdMatch && MUSIC_MEMORIES_PRODUCT_IDS.has(Number(productIdMatch[1]))
   // The floating cart carries its own Cart note toggle; the header keeps one only on the bag page
   const showCartNoteToggle = isCartPage && items.some(it => it.cartNote)
-  const demoControls = isCheckout || isCartPage || showTrackOrderToggle || isNestedDrawerDemo || pdpTemplate || showCartNoteToggle || isFreePreviewPdp || flowPage ? (
+  const demoControls = isCheckout || isCartPage || showTrackOrderToggle || isNestedDrawerDemo || pdpTemplate || showCartNoteToggle || isFreePreviewPdp || isViewInRoomPdp || flowPage ? (
     <>
       {/* V2 (mobile), first: how the shopper switches between their personalization and the photos */}
       {flowPage?.flow === 'v2' && <GallerySwitchToggle className={`${styles.cartSizeToggle} ${styles.mobileOnlyControl}`} />}
@@ -245,6 +249,7 @@ export function Header({
       {brandSegment === 'lal' && isFinalFlow(flowPage?.flow) && <StepsLayoutToggle className={styles.cartSizeToggle} />}
       {isFinalFlow(flowPage?.flow) && <ToplineToggle className={styles.cartSizeToggle} />}
       {isFreePreviewPdp && <UspStripToggle className={styles.cartSizeToggle} />}
+      {isViewInRoomPdp && <ArVersionToggle className={styles.cartSizeToggle} />}
       {showCartNoteToggle && <CartNoteToggle className={styles.cartSizeToggle} />}
     </>
   ) : null

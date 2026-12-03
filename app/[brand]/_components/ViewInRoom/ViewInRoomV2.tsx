@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import { PanelPortal } from '../PanelPortal'
 import type { WallArt } from './ViewInRoom'
 import { buildWallArtGlb } from './buildWallArtGlb'
+import { buildWallArtUsdz } from './buildWallArtUsdz'
+import type { UsdzEditor } from './buildWallArtUsdz'
 import styles from './ViewInRoomV2.module.css'
 
 type IconCmp = React.ComponentType<{ size?: number; color?: string; className?: string }>
@@ -25,6 +27,47 @@ function loadModelViewer(): Promise<void> {
     })
   }
   return modelViewerLoading
+}
+
+interface XrHit { getPose: (space: unknown) => { transform: { matrix: Float32Array } } | null }
+interface ArRendererLike {
+  placeOnWall: boolean
+  goalYaw: number
+  threeRenderer: { xr: { getReferenceSpace: () => unknown } }
+  getHitPoint: (hit: XrHit) => unknown
+  wallPatched?: boolean
+}
+
+// How far a surface may lean and still count as a wall: the y of its normal (0 = upright, 0.25 ≈ 15°)
+const WALL_MAX_NORMAL_Y = 0.25
+
+/**
+ * Android (WebXR): keep the art flat on the wall while it's dragged.
+ * model-viewer 4.0.0 turns the art to face every surface the finger passes
+ * over — the floor or a bed too — before it checks that it's a wall, so a drag
+ * across a bed leaves the art at an angle to the wall; and it takes anything up
+ * to ~40° off upright for a wall. Here only a true wall may move or turn it.
+ */
+function keepArtFlatOnWall(el: HTMLElement) {
+  // model-viewer keeps its renderer behind a private symbol, on the element's prototype chain
+  let ar: ArRendererLike | undefined
+  for (let o: object | null = el; o && !ar; o = Object.getPrototypeOf(o)) {
+    const key = Object.getOwnPropertySymbols(o).find((k) => k.description === 'renderer')
+    if (key) ar = (el as unknown as Record<symbol, { arRenderer?: ArRendererLike }>)[key]?.arRenderer
+  }
+  if (!ar || ar.wallPatched || typeof ar.getHitPoint !== 'function') return
+  const original = ar.getHitPoint
+  ar.getHitPoint = function (this: ArRendererLike, hit: XrHit) {
+    if (!this.placeOnWall) return original.call(this, hit)
+    const yaw = this.goalYaw
+    const pose = hit.getPose(this.threeRenderer.xr.getReferenceSpace())
+    const upright = !!pose && Math.abs(pose.transform.matrix[5]) < WALL_MAX_NORMAL_Y
+    const point = upright ? original.call(this, hit) : null
+    // Not a wall: the art keeps the angle of the wall it's on
+    if (point == null) this.goalYaw = yaw
+    return point
+  }
+  ar.wallPatched = true
 }
 
 interface ModelViewerEl extends HTMLElement {
@@ -49,7 +92,7 @@ interface ViewInRoomV2Props {
   frameColors?: ArChoice[] | null
   frameColor?: string
   onFrameColor?: (v: string) => void
-  /** iPhone: the "Change size" button on Apple's AR banner was tapped */
+  /** iPhone: the "Edit size & design" button on Apple's AR banner was tapped */
   onQuickLookTap?: () => void
   sheetHeader: ReactNode
   children: ReactNode
@@ -61,7 +104,8 @@ type ArStatus = 'not-presenting' | 'session-started' | 'object-placed' | 'failed
 /**
  * View in Room V2 — Google model-viewer, the phone's own AR:
  * Android → WebXR in Chrome (ARCore), our controls on top of the camera;
- * iPhone → Apple AR Quick Look (ARKit), Apple's own screen.
+ * iPhone → Apple AR Quick Look (ARKit), Apple's own screen, opened by us with
+ * our own USDZ anchored to a wall (model-viewer's own file isn't).
  * The art is a flat 3D model built in the browser at its real size; on the
  * page it faces the shopper and doesn't turn (no 3D rotation, no free resize).
  */
@@ -79,6 +123,15 @@ export function ViewInRoomV2({
   const [canAr, setCanAr] = useState<boolean | null>(null)
   const [arStatus, setArStatus] = useState<ArStatus>('not-presenting')
   const scrollRef = useRef<HTMLDivElement>(null)
+  // iPhone: Safari opens rel="ar" links in AR Quick Look
+  const [quickLook, setQuickLook] = useState(false)
+  const [usdzUrl, setUsdzUrl] = useState<string | null>(null)
+  const [editHint, setEditHint] = useState(false)
+  const qlAnchor = useRef<HTMLAnchorElement | null>(null)
+  const onQuickLookTapRef = useRef(onQuickLookTap)
+  onQuickLookTapRef.current = onQuickLookTap
+
+  useEffect(() => { setQuickLook(!!document.createElement('a').relList?.supports?.('ar')) }, [])
 
   // Load model-viewer the first time View in Room opens
   useEffect(() => {
@@ -112,9 +165,57 @@ export function ViewInRoomV2({
     return () => { cancelled = true; clearTimeout(t) }
   }, [open, art.src, art.widthIn, art.heightIn, art.material, art.edgeHex]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // iPhone: the in-AR editor — every size we sell, and the frame colors, as tappable chips under the art
+  const qlEditor: UsdzEditor = {
+    sizes: sizes.map((s) => {
+      const [w, h] = s.value.split('x').map(Number)
+      return { label: s.label, widthIn: w, heightIn: h }
+    }),
+    sizeIndex: Math.max(0, sizes.findIndex((s) => s.value === size)),
+    frames: frameColors?.length ? frameColors.map((c) => ({ label: c.label, hex: c.hex ?? art.edgeHex })) : null,
+    frameIndex: Math.max(0, frameColors?.findIndex((c) => c.value === frameColor) ?? 0),
+  }
+  const qlEditorKey = `${sizes.map((s) => s.value).join()}|${frameColors?.map((c) => c.value).join() ?? ''}`
+
+  // iPhone: the wall-anchored USDZ, built ahead so the tap opens AR straight away
+  useEffect(() => {
+    if (!open || !quickLook) return
+    let cancelled = false
+    const params = new URLSearchParams(window.location.search)
+    // Quick Look hangs wall content with its +Y out of the wall (tested on iPhone); ?qlface=z for the old way
+    const facing = params.get('qlface') === 'z' ? 'z' : 'y'
+    const t = setTimeout(() => {
+      buildWallArtUsdz(art, facing, params.get('qleditor') === '0' ? null : qlEditor)
+        .then((usdz) => {
+          if (cancelled) return
+          const url = URL.createObjectURL(new Blob([usdz as BlobPart], { type: 'model/vnd.usdz+zip' }))
+          setUsdzUrl((prev) => { if (prev) setTimeout(() => URL.revokeObjectURL(prev), 4000); return url })
+        })
+        .catch(() => { /* keep the last model */ })
+    }, 150)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [open, quickLook, art.src, art.widthIn, art.heightIn, art.material, art.edgeHex, qlEditorKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The hidden rel="ar" link Quick Look opens from. It stays in the page while
+  // AR is up, because Apple's banner button sends its tap back through it.
+  useEffect(() => {
+    if (!quickLook) return
+    const a = document.createElement('a')
+    a.rel = 'ar'
+    a.style.display = 'none'
+    a.appendChild(document.createElement('img'))
+    a.addEventListener('message', (e) => {
+      if ((e as MessageEvent).data === '_apple_ar_quicklook_button_tapped') onQuickLookTapRef.current?.()
+    })
+    document.body.appendChild(a)
+    qlAnchor.current = a
+    return () => { a.remove(); qlAnchor.current = null }
+  }, [quickLook])
+
   // model-viewer's events: AR available here?, AR status, the iPhone banner button
   useEffect(() => {
     if (!mvEl) return
+    keepArtFlatOnWall(mvEl)
     const onLoad = () => setCanAr(!!mvEl.canActivateAR)
     const onStatus = (e: Event) => setArStatus((e as CustomEvent<{ status: ArStatus }>).detail.status)
     const onQl = () => onQuickLookTap?.()
@@ -128,21 +229,34 @@ export function ViewInRoomV2({
     }
   }, [mvEl, onQuickLookTap])
 
-  useEffect(() => { if (!open) { setArStatus('not-presenting'); setCanAr(null) } }, [open])
+  useEffect(() => { if (!open) { setArStatus('not-presenting'); setCanAr(null); setEditHint(false) } }, [open])
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }) }, [sheetKey])
 
-  const startAr = useCallback(() => { mvEl?.activateAR() }, [mvEl])
+  // iPhone: Apple's AR banner — the product and a button back to the editor. It can't follow the
+  // chips tapped in AR, so it points at them instead of naming a size and price.
+  // Pinch-resize off (only the sizes we sell).
+  const banner = new URLSearchParams({
+    callToAction: 'Edit design',
+    checkoutTitle: productName,
+    checkoutSubtitle: 'Tap a size or frame under the art',
+    allowsContentScaling: '0',
+  }).toString().replace(/\+/g, '%20')
+
+  const startAr = useCallback(() => {
+    const a = qlAnchor.current
+    if (quickLook && a && usdzUrl) {
+      a.href = `${usdzUrl}#${banner}`
+      a.click()
+      // Back from AR: point the shopper at the editor and the way back in
+      setEditHint(true)
+      return
+    }
+    mvEl?.activateAR()
+  }, [mvEl, quickLook, usdzUrl, banner])
 
   if (!open) return null
 
-  // iPhone: Apple's AR banner — the product, its size and price, and a button back to the sizes
-  const banner = new URLSearchParams({
-    callToAction: 'Change size',
-    checkoutTitle: productName,
-    checkoutSubtitle: `${art.widthIn} × ${art.heightIn} in · real size`,
-    price: priceLabel,
-  }).toString().replace(/\+/g, '%20')
-  const modelSrc = src ? `${src}#${banner}` : undefined
+  const modelSrc = src ?? undefined
 
   const inAr = arStatus === 'session-started' || arStatus === 'object-placed'
 
@@ -212,10 +326,12 @@ export function ViewInRoomV2({
         </div>
 
         <div className={styles.ctaWrap}>
-          <button type="button" className={styles.primary} onClick={startAr} disabled={!mvEl || canAr === false || inAr}>
+          <button type="button" className={styles.primary} onClick={startAr}
+            disabled={quickLook ? !usdzUrl || building : (!mvEl || canAr === false || inAr)}>
             {ViewInRoomIcon && <ViewInRoomIcon size={22} />}
-            View on your wall
+            {editHint ? 'View on your wall again' : 'View on your wall'}
           </button>
+          {editHint && <p className={styles.small}>Change the size, frame or design below, then view it on your wall again.</p>}
           {canAr === false && <p className={styles.small}>AR isn&apos;t available on this device. Open this page on your phone.</p>}
           {arStatus === 'failed' && <p className={styles.small}>AR couldn&apos;t start. Point at a wall with some detail and try again.</p>}
         </div>

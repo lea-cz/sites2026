@@ -26,3 +26,5 @@ next-env.d.ts
 
 # name-necklace studio render cache
 .cache/
+.vercel
+.env*

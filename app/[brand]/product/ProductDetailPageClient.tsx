@@ -50,6 +50,7 @@ import { StickyCustomizeBar } from '../_components/StickyCustomizeBar'
 import { useIsMobile } from '../_components/CustomizerPanel'
 import { StickyProductBar } from '../_components/StickyProductBar'
 import { ViewInRoomButton } from '../_components/ViewInRoom'
+import { MUSIC_MEMORIES_PRODUCT_IDS, readArVersion } from '../_config/viewInRoomDemo'
 import { TranslationAdvisor } from '../_components/TranslationAdvisor'
 import type { TranslationAdvisorVariant } from '../_components/TranslationAdvisor'
 import { MusicMemoriesCustomizer } from './MusicMemoriesCustomizer'
@@ -67,7 +68,6 @@ import type { DiamondSetting, PersonalizeFields, PersonalizeFlow } from '../_con
 
 // LAL products that use the song-based Music Memories customizer
 // (Custom Canvas, Acrylic Wall Art, Metal Wall Art, Square Custom Canvas)
-const MUSIC_MEMORIES_PRODUCT_IDS = new Set([1, 16, 17, 19])
 
 // LAL products that use the AI-preview customizer (Pop Your Memories)
 const AI_PREVIEW_PRODUCT_IDS = new Set([2])
@@ -2477,6 +2477,8 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
   const nestedDrawerCount = readNestedDrawerCount(searchParams)
   const nestedDescription = readNestedDescriptionState(searchParams) === 'show' ? NESTED_DRAWER_DESCRIPTION : undefined
   const nestedDisplay: NestedItemsDisplay = isNestedDrawerProduct(brand, product.id) ? 'drawer' : 'inline'
+  // Music Memories demo: which View in Room the button opens (?ar=v2), from the header's demo chip
+  const arVersion = readArVersion(searchParams)
 
   // A PDP template drives the page when this product has one (a bespoke
   // customizer opts out in the template itself). `?engine=external` swaps the
@@ -3030,6 +3032,7 @@ function ProductDetailPageInner({ productId, previewId, withoutTemplate = false,
               openCart={openCart}
               onLivePreviewChange={setLivePreview}
               viewInRoomRequest={viewInRoomRequest}
+              arVersion={arVersion}
             />
           ) : brand === 'lal' ? (
             <LalCanvasCustomizer

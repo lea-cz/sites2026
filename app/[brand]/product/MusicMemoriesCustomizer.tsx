@@ -10,6 +10,7 @@ import { CustomizerPanel, useIsMobile } from '../_components/CustomizerPanel'
 import { useNestedItems } from '../_components/NestedItems/useNestedItems'
 import type { QuickAddProduct } from '../_components/QuickAddPanel'
 import { ViewInRoom, ViewInRoomButton, ViewInRoomQr, ViewInRoomV2 } from '../_components/ViewInRoom'
+import type { ArVersion } from '../_config/viewInRoomDemo'
 import pdp from './ProductDetailPage.module.css'
 import styles from './MusicMemoriesCustomizer.module.css'
 
@@ -51,6 +52,8 @@ interface MusicMemoriesCustomizerProps {
   singleStep?: boolean
   /** Desktop: goes up each time the gallery's View in Room button is pressed — opens the QR code. */
   viewInRoomRequest?: number
+  /** V1: the camera with the floor line. V2 (?ar=v2): Google model-viewer, the phone's own AR. */
+  arVersion?: ArVersion
 }
 
 type FrameType = 'canvas' | 'metal' | 'acrylic'
@@ -411,7 +414,7 @@ function SongCombo({ id, songId, onSelect, onClear }: SongComboProps) {
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
-export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [], addItem, openCart, onLivePreviewChange, headerSlot, inlineSteps = false, singleStep = false, viewInRoomRequest = 0 }: MusicMemoriesCustomizerProps) {
+export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [], addItem, openCart, onLivePreviewChange, headerSlot, inlineSteps = false, singleStep = false, viewInRoomRequest = 0, arVersion = 'v1' }: MusicMemoriesCustomizerProps) {
   // Rating shown beside the price — same numbers the category card and the
   // PDP reviews section read from the product registry.
   const productRating = product.rating ?? 0
@@ -523,11 +526,6 @@ export function MusicMemoriesCustomizer({ brand, product, icons, nestedItems = [
     window.history.replaceState(null, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`)
   }, [])
 
-  // V1: the camera with the floor line. V2 (?ar=v2): Google model-viewer, the phone's own AR.
-  const [arVersion, setArVersion] = useState<'v1' | 'v2'>('v1')
-  useEffect(() => {
-    setArVersion(new URLSearchParams(window.location.search).get('ar') === 'v2' ? 'v2' : 'v1')
-  }, [])
 
   // The gallery's View in Room button: on the phone it opens View in Room;
   // on desktop, the QR code to the phone

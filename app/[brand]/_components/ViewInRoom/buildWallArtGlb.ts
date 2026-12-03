@@ -11,9 +11,9 @@ import type { WallArt } from './ViewInRoom'
  * with ar-placement="wall".
  */
 
-const IN = 0.0254
+export const IN = 0.0254
 // How far the piece stands off the wall, in inches
-const DEPTH_IN: Record<WallArt['material'], number> = { canvas: 1.5, metal: 0.75, acrylic: 0.75 }
+export const DEPTH_IN: Record<WallArt['material'], number> = { canvas: 1.5, metal: 0.75, acrylic: 0.75 }
 // Long side of the texture, in pixels
 const TEX_PX = 1024
 
@@ -28,7 +28,7 @@ function linearRgba(hex: string): [number, number, number, number] {
 }
 
 /** The front face: the frame (canvas) or a hairline edge, then the artwork inside it */
-async function frontTexture(art: WallArt): Promise<Uint8Array> {
+export async function frontTexture(art: WallArt): Promise<Uint8Array> {
   const aspect = art.widthIn / art.heightIn
   const w = aspect >= 1 ? TEX_PX : Math.round(TEX_PX * aspect)
   const h = aspect >= 1 ? Math.round(TEX_PX / aspect) : TEX_PX
@@ -51,6 +51,17 @@ async function frontTexture(art: WallArt): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer())
 }
 
+/** Sides and back: the frame / edge color. Each face: 4 corners (counter-clockwise from outside) + normal */
+export function bodyFaces(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): [number[][], number[]][] {
+  return [
+    [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]],   // right
+    [[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]],  // left
+    [[[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]],   // top
+    [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]],  // bottom
+    [[[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1]],  // back
+  ]
+}
+
 export async function buildWallArtGlb(art: WallArt): Promise<Uint8Array> {
   const W = art.widthIn * IN, H = art.heightIn * IN, D = DEPTH_IN[art.material] * IN
   const x0 = -W / 2, x1 = W / 2, y0 = 0, y1 = H, z0 = 0, z1 = D
@@ -67,14 +78,7 @@ export async function buildWallArtGlb(art: WallArt): Promise<Uint8Array> {
     .setAttribute('TEXCOORD_0', f32('VEC2', [0, 1, 1, 1, 1, 0, 0, 0]))
     .setIndices(u16([0, 1, 2, 0, 2, 3]))
 
-  // Sides and back: the frame / edge color. Each face: 4 corners (counter-clockwise from outside) + normal
-  const faces: [number[][], number[]][] = [
-    [[[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]],   // right
-    [[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]],  // left
-    [[[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]],   // top
-    [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]],  // bottom
-    [[[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1]],  // back
-  ]
+  const faces = bodyFaces(x0, x1, y0, y1, z0, z1)
   const pos: number[] = [], nor: number[] = [], idx: number[] = []
   faces.forEach(([corners, n], i) => {
     corners.forEach((p) => { pos.push(...p); nor.push(...n) })
