@@ -115,6 +115,9 @@ export function Header({
   const isTrackOrder = pathname.endsWith('/track-order')
   const showNavImages = !NAV_IMAGE_EXCLUDED.includes(brandSegment)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Mobile checkout only: whether the demo strip is showing. Starts hidden so
+  // it never sits over the order summary until asked for.
+  const [demoOpen, setDemoOpen] = useState(false)
   // Which dropdown is expanded in the mobile drawer (by label).
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
   const isSolid = variant === 'white' || isScrolled
@@ -248,13 +251,27 @@ export function Header({
       {showCartNoteToggle && <CartNoteToggle className={styles.cartSizeToggle} />}
     </>
   ) : null
-  const demoBar = demoControls && <div className={styles.demoBar}>{demoControls}</div>
 
   if (isCheckout) {
+    // Mobile checkout: the demo strip covered the order summary, so it starts
+    // hidden behind a "Demo" chip in the bar's empty left corner. Desktop keeps
+    // its inline controls and never shows the chip.
+    const demoToggle = demoControls && (
+      <button
+        type="button"
+        className={styles.demoToggle}
+        aria-expanded={demoOpen}
+        aria-controls="checkout-demo-controls"
+        onClick={() => setDemoOpen(open => !open)}
+      >
+        {demoOpen ? 'Hide demo' : 'Demo'}
+      </button>
+    )
     return (
       <header className={wrapperClass}>
         <div className={`${styles.shell} ${styles.solid}`}>
           <div className={styles.checkoutBarInner}>
+            {demoToggle}
             <Link href={logoHref} className={styles.checkoutLogo} aria-label="Home" onClick={() => closeCart()}>
               <SiteLogo brand={brandSegment} priority />
             </Link>
@@ -266,7 +283,9 @@ export function Header({
             </div>
           </div>
         </div>
-        {demoBar}
+        {demoOpen && demoControls && (
+          <div id="checkout-demo-controls" className={styles.demoBar}>{demoControls}</div>
+        )}
       </header>
     )
   }

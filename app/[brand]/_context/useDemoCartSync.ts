@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 
 import { useCart } from './CartContext'
 import { getBrandFromPathname } from '../_config/brands'
-import { getDemoCartItems, isDemoCart, withSalePreview } from '../_config/demoCart'
+import { getDemoBag, isDemoCart, withSalePreview } from '../_config/demoCart'
 import { readCartSize, readIsSaleState } from '../_config/demoParams'
 import { getGiftOptions } from '../_config/giftOptions'
 import { getBrandFeatures } from '../_config/flow'
@@ -37,11 +37,12 @@ export function useDemoCartSync() {
   const onSale  = readIsSaleState(searchParams)
 
   useEffect(() => {
-    const demoItems = getDemoCartItems(brand)
     const size = urlSize ?? (isDemoCart(items) ? items.length : null)
     if (size === null) return
 
-    const want = onSale ? withSalePreview(demoItems.slice(0, size)) : demoItems.slice(0, size)
+    // Some sizes are their own bag (LAL's 2 is one product twice), not the first N.
+    const bag = getDemoBag(brand, size)
+    const want = onSale ? withSalePreview(bag) : bag
     const same = items.length === want.length && want.every((w, i) =>
       items[i]?.id === w.id
       && items[i]?.price === w.price

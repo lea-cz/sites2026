@@ -56,6 +56,18 @@ const TGR_GIFT_OPTIONS: BrandGiftOption[] = [
     designs:     true,
     wantsName:   true,
   },
+  {
+    id:          'personalized-photo-gift-box',
+    longDescription: 'The Personalized Photo Gift Box includes a gift bag, a gift box printed with your photo and a custom note',
+    name:        'Personalized Photo Gift Box',
+    description: 'Includes: Gift bag, a gift box printed with your photo and a custom note',
+    price:       1000,
+    image:       'https://cdn.theograce.com/digital-asset/product/personalized-photo-gift-box-1.jpg',
+    // The photo is the design, so there is no design choice; the name is the
+    // inscription printed above the photo.
+    wantsName:   true,
+    wantsPhoto:  true,
+  },
 ]
 
 const IB_GIFT_OPTIONS: BrandGiftOption[] = [

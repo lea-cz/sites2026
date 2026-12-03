@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type React from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
@@ -30,6 +30,10 @@ import {
   oosScenarioSize,
   type OosScenario,
   readIsSaleState,
+  PICKER_LAYOUTS,
+  PICKER_LAYOUT_LABELS,
+  PICKER_LAYOUT_PARAM,
+  readPickerLayout,
 } from '../../_config/demoParams'
 import {
   OUTDATED_SCENARIOS,
@@ -166,6 +170,14 @@ export function Dropdown({ label, title, className, children }: DropdownProps) {
  * configuration can be linked rather than described, and each control writes
  * only its own keys — the floating cart's flow and warranty survive untouched.
  */
+/** Hover notes for the gifting switcher, shown when the bag has several items. */
+const GIFTING_VARIANT_NOTES: Record<string, string> = {
+  v1: 'Product displayed first + inline form',
+  v2: 'Gift box displayed first + inline form',
+  v3: 'Gift box displayed first + panel',
+  v4: 'Multiple items cannot be selected',
+}
+
 export function CartSizeToggle({ className }: { className?: string }) {
   const { items, replaceItems } = useCart()
   const router       = useRouter()
@@ -174,6 +186,9 @@ export function CartSizeToggle({ className }: { className?: string }) {
 
   const brand   = getBrandFromPathname(pathname)
   const variant = readGiftingVariant(searchParams)
+  // The header renders this control twice (desktop and mobile), so tooltip ids
+  // are made unique per instance.
+  const tipIdBase = useId()
   // Phases 1 and 2 put gifting on the cart page, so this control has nothing to
   // switch here — it is hidden rather than left sitting inert.
   const giftingInCheckout = getFlowConfig(readFlow(searchParams)).gifting === 'checkout'
@@ -237,18 +252,52 @@ export function CartSizeToggle({ className }: { className?: string }) {
       {giftingInCheckout && (
         <div className={className} role="group" aria-label="Gifting variant">
           <span aria-hidden="true">Gifting</span>
-          {GIFTING_VARIANTS.map(key => (
-            <button
-              key={key}
-              type="button"
-              aria-label={`Show gifting variant ${key.toUpperCase()}`}
-              aria-pressed={variant === key}
-              onClick={() => setParams({ [GIFTING_VARIANT_PARAM]: key })}
-            >
-              {key.toUpperCase()}
-            </button>
-          ))}
+          {GIFTING_VARIANTS.map(key => {
+            // What each version does differently, on hover — only with several
+            // items in the bag, which is when the versions actually differ.
+            const tip = count > 1 ? GIFTING_VARIANT_NOTES[key] : undefined
+            const tipId = `${tipIdBase}-${key}`
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-label={`Show gifting variant ${key.toUpperCase()}`}
+                aria-describedby={tip ? tipId : undefined}
+                aria-pressed={variant === key}
+                onClick={() => setParams({ [GIFTING_VARIANT_PARAM]: key })}
+              >
+                {key.toUpperCase()}
+                {tip && (
+                  <span id={tipId} role="tooltip" className={styles.variantTip}>{tip}</span>
+                )}
+              </button>
+            )
+          })}
         </div>
+      )}
+
+      {/* ── V2 only, with several items: how "Which items" lays them out ── */}
+      {giftingInCheckout && variant === 'v2' && count > 1 && (
+        <Dropdown
+          label={`Layout: ${PICKER_LAYOUT_LABELS[readPickerLayout(searchParams)]}`}
+          title="Item picker layout"
+          className={className}
+        >
+          {close => (
+            <div className={styles.scenarioRow}>
+              {PICKER_LAYOUTS.map(key => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={readPickerLayout(searchParams) === key}
+                  onClick={() => { setParams({ [PICKER_LAYOUT_PARAM]: key }); close() }}
+                >
+                  {PICKER_LAYOUT_LABELS[key]}
+                </button>
+              ))}
+            </div>
+          )}
+        </Dropdown>
       )}
 
       {/* ── How many lines are in the bag ── */}

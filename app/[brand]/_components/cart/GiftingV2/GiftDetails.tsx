@@ -219,7 +219,10 @@ export function GiftDetails({
                 className={styles.giftForThumb}
               />
             </span>
-            <span className={styles.giftForName}>{selectedItem.name}</span>
+            <span className={styles.giftForName}>
+              {selectedItem.name}
+              {selectedItem.details && <span className={styles.itemDetails}>{selectedItem.details}</span>}
+            </span>
 
             {/* Only when a picker was actually shown. The header's back arrow is
                 the same action; this is the local one, for a mistake noticed

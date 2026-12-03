@@ -6,6 +6,8 @@ import { Button } from '../../Button'
 import { GiftOptionCard } from '../GiftingOptions/GiftOptionCard'
 import {
   areOptionsItemBound,
+  areOptionsShared,
+  effectiveOptions,
   excludedItemsNote,
   findOptionForItem,
   isItemEligible,
@@ -24,8 +26,9 @@ import v1Styles from '../GiftingOptions/GiftingOptions.module.css'
 import { GiftedItemList } from './GiftedItemList'
 import { GiftPanel, type GiftItem, type GiftingV2Icons, type PanelDraft } from './GiftPanel'
 import { RemoveGiftDialog } from './RemoveGiftDialog'
-import { ItemPicker } from './ItemPicker'
+import { ItemPicker, type PickerLayout } from './ItemPicker'
 import { GiftDetails } from './GiftDetails'
+import { GiftingInlinePanel } from '../GiftingOptions/GiftingInlinePanel'
 import styles from './GiftingV2.module.css'
 
 interface GiftingSectionProps {
@@ -53,6 +56,8 @@ interface GiftingSectionProps {
   variant?: 'v2' | 'v3' | 'v4'
   /** Rendered last inside the section, above its closing divider — the step's Continue. */
   footer?: React.ReactNode
+  /** Demo: how the on-page "Which items" step lays the items out. */
+  pickerLayout?: PickerLayout
 }
 
 /**
@@ -68,8 +73,8 @@ interface GiftingSectionProps {
  * them. This owns only the panel and the dialog.
  */
 export function GiftingSection({
-  options, items, assignments, icons, designs, onChange, onGenerateNote, stepNumber,
-  variant = 'v2', footer,
+  options: brandOptions, items, assignments, icons, designs, onChange, onGenerateNote, stepNumber,
+  variant = 'v2', footer, pickerLayout = 'cards',
 }: GiftingSectionProps) {
   const { GiftIcon, CheckmarkIcon, WarningIcon, ArrowIcon } = icons
   const isV3 = variant === 'v3'
@@ -84,12 +89,21 @@ export function GiftingSection({
   const triggerRef = useRef<HTMLElement | null>(null)
   // V3: the packaging whose "Which item" question has replaced the cards inline.
   const [inlineOptionId, setInlineOptionId] = useState<string | null>(null)
+  // V3: items ticked in the inline question, wrapped together on Next.
+  const [v3SelectedIds, setV3SelectedIds] = useState<string[]>([])
+  // Leaving the question (saved, Back, or an Edit) starts the next one empty.
+  useEffect(() => { if (!inlineOptionId) setV3SelectedIds([]) }, [inlineOptionId])
   const sectionRef = useRef<HTMLElement>(null)
 
   // Every item brings its own options, so a card already stands for one item.
   // Prompt A's rule, inherited rather than reimplemented — and the reason V2
   // and V1 are the same flow on a brand like that.
-  const optionsAreItemBound = areOptionsItemBound(items)
+  // Two lines of the same product offer the same notes: run the shared flow over them.
+  const options = effectiveOptions(items, brandOptions)
+  // Flow: every card stands for one item — not when the items share their options.
+  const optionsAreItemBound = areOptionsItemBound(items) && !areOptionsShared(items)
+  // Wording: notes whenever the options come from the items, shared or not.
+  const isNote = areOptionsItemBound(items)
   const step = stepNumber ?? 3
 
   const optionsFor = (item: GiftItem) => optionsForItem(item, options)
@@ -167,8 +181,17 @@ export function GiftingSection({
 
     // Nothing pre-selected: which item a gift is for is the shopper's answer to
     // give, and a default here is one they could accept without reading. Next
-    // stays disabled until they choose.
-    setDraft(seed(null, option.id, ['item']))
+    // stays disabled until they choose. V2 lets them tick several, and then
+    // fill in every one of them in the same panel.
+    setDraft(variant === 'v2'
+      ? { ...seed(null, option.id, ['item']), itemIds: [], perItem: {} }
+      : seed(null, option.id, ['item']))
+  }
+
+  /** V2 multi-select: an item's fields when it is first ticked. */
+  const seedItemFields = (optionId: string) => (itemId: string) => {
+    const { note, design, pname, photo } = seed(itemId, optionId, ['config'])
+    return { note, design, pname, photo }
   }
 
   /** Entry two — Edit. Both known, fields prefilled, packaging not changeable. */
@@ -187,6 +210,19 @@ export function GiftingSection({
   }
 
   const handleAddToBag = () => {
+    // V2 multi-select: every ticked item, each with its own fields, in one go.
+    if (draft?.itemIds) {
+      let next = assignments
+      for (const itemId of draft.itemIds) {
+        const f = draft.perItem?.[itemId]
+        if (!f) continue
+        next = upsertAssignment(next, { itemId, optionId: draft.optionId, ...f })
+      }
+      onChange(next)
+      setInlineOptionId(null)
+      closeDrawer()
+      return
+    }
     if (!draft?.itemId) return
     // Lifted state must be updated from the handler, never inside a setState
     // updater — React runs updaters during render.
@@ -209,10 +245,26 @@ export function GiftingSection({
     setDraft(seed(itemId, option.id, ['config']))
   }
 
+  /** V3 — tick or untick an item in the inline question. */
+  const toggleV3Item = (itemId: string) =>
+    setV3SelectedIds(prev => prev.includes(itemId) ? prev.filter(id => id !== itemId) : [...prev, itemId])
+
+  /** V3 — Next: one panel for every ticked item, each with its own fields. */
+  const openV3Multi = (option: GiftOption) => {
+    triggerRef.current = document.activeElement as HTMLElement | null
+    const ids = items.map(i => i.id).filter(id => v3SelectedIds.includes(id))
+    const perItem = Object.fromEntries(ids.map(id => {
+      const { note, design, pname, photo } = seed(id, option.id, ['config'])
+      return [id, { note, design, pname, photo }]
+    }))
+    setDraft({ ...seed(null, option.id, ['config']), itemIds: ids, perItem })
+  }
+
   /** V3 — Back: the inline question gives way to the packaging cards again. */
   const handleInlineBack = () => {
     const optionId = inlineOptionId
     setInlineOptionId(null)
+    setV3SelectedIds([])
     requestAnimationFrame(() =>
       sectionRef.current
         ?.querySelector<HTMLElement>(`[data-option-id="${optionId}"] button`)
@@ -241,6 +293,11 @@ export function GiftingSection({
   const inlineOption = asksInline && inlineOptionId
     ? options.find(o => o.id === inlineOptionId) ?? null
     : null
+
+  // V3: the fields open on the page (V1's inline panel) instead of a side panel.
+  const v3PanelOpen = isV3 && !!activeOption && (!!draft?.itemId || (draft?.itemIds?.length ?? 0) > 0)
+  // The items the V3 panel covers: every ticked one, or the single item.
+  const v3PanelItemIds = draft?.itemIds ?? (draft?.itemId ? [draft.itemId] : [])
 
   // Wrapped above, still to do below — the same split V1 draws, except what
   // sits below is the packaging on offer rather than the products.
@@ -300,15 +357,28 @@ export function GiftingSection({
   // packaging still on offer would otherwise read as a leftover of the card
   // above rather than the next thing to do. The noun is read off the options.
   const packagingTitle = isPopulated
-    ? (optionsAreItemBound ? 'Add a gift note to another item' : 'Add gift packaging to another item')
-    : (optionsAreItemBound ? 'Select a gift note' : 'Select gift packaging')
+    ? (isNote ? 'Add a gift note to another item' : 'Add gift packaging to another item')
+    : (isNote ? 'Select a gift note' : 'Select gift packaging')
 
   /**
    * V3/V4's inline header: one "← Back" control, arrow and word together.
    * It is also where focus lands when a step appears.
    */
-  const inlineHeader = (onBack: () => void) => (
+  const inlineHeader = (onBack: () => void, onClose?: () => void) => (
     <div className={styles.inlineHeader}>
+      {onClose && (
+        /* Same close as V1's inline panel: top right, drops the gift in
+           progress and brings the packaging cards back. CSS places it after
+           Back, at the far right of the row. */
+        <button
+          type="button"
+          className={styles.inlineClose}
+          aria-label="Close gift packaging"
+          onClick={onClose}
+        >
+          <icons.XIcon size={24} />
+        </button>
+      )}
       <button
         type="button"
         data-inline-back
@@ -362,7 +432,7 @@ export function GiftingSection({
       tabIndex={-1}
       className={`${styles.inlineStack} ${styles.inlineStep} ${styles.inlineBox}`}
     >
-      {inlineHeader(backFromConfig)}
+      {inlineHeader(backFromConfig, cancelV4)}
       <div className={styles.inlineDetails}>
         <GiftDetails
           option={activeOption}
@@ -374,10 +444,7 @@ export function GiftingSection({
           onChangeItem={inlineOptionId ? () => setDraft(null) : undefined}
         />
       </div>
-      <div className={styles.inlineActions}>
-        <button type="button" className={v1Styles.drawerCancel} onClick={cancelV4}>
-          Cancel
-        </button>
+      <div className={`${styles.inlineActions} ${styles.inlineActionsEnd}`}>
         <Button
           variant="primary"
           disabled={!requiredFieldsMet(activeOption, { pname: draft.pname, photo: draft.photo })}
@@ -435,7 +502,7 @@ export function GiftingSection({
         <h2 id="gifting-options-heading" className={v1Styles.heading}>
           {/* Read off the options, never the brand: item-bound options are a
               note card cut to the product, not packaging the brand stocks. */}
-          {`${step}. ${optionsAreItemBound ? 'Add Gift Note' : 'Add Gift Packaging'}`}
+          {`${step}. ${isNote ? 'Add Gift Note' : 'Add Gift Packaging'}`}
           <span className={v1Styles.headingIcon} aria-hidden="true"><GiftIcon size={32} /></span>
         </h2>
 
@@ -450,7 +517,7 @@ export function GiftingSection({
             <span className={v1Styles.wrapCountCheck} aria-hidden="true">
               <CheckmarkIcon size={16} />
             </span>
-            {optionsAreItemBound
+            {isNote
               ? (items.length === 1
                   ? 'Gift note added'
                   : `Gift note added to ${wrappedCount} of ${items.length} items`)
@@ -482,28 +549,68 @@ export function GiftingSection({
         <hr className={v1Styles.groupDivider} />
       )}
 
+      {/* V3's personalization: V1's inline panel, opened on the page in place
+          of the item question (or the cards, for an Edit or a last item).
+          Close returns to whatever it replaced. */}
+      {v3PanelOpen && draft && activeOption && (
+        <GiftingInlinePanel
+          icons={icons}
+          designs={designs}
+          option={activeOption}
+          items={items.filter(i => v3PanelItemIds.includes(i.id))}
+          drafts={draft.perItem ?? (draft.itemId
+            ? { [draft.itemId]: { note: draft.note, design: draft.design, pname: draft.pname, photo: draft.photo } }
+            : {})}
+          showItemNames
+          onDraftChange={(id, partial) => setDraft(prev => {
+            if (!prev) return prev
+            if (prev.perItem) {
+              return { ...prev, perItem: { ...prev.perItem, [id]: { ...prev.perItem[id], ...partial } } }
+            }
+            return { ...prev, ...partial }
+          })}
+          onAddToBag={handleAddToBag}
+          onClose={closeDrawer}
+          onGenerateNote={onGenerateNote}
+        />
+      )}
+
       {/* V3's inline step: the packaging chosen, now which item it is for.
           Stands in for the cards below until Back, or until an item is
           wrapped. */}
-      {!isV4 && unwrappedItems.length > 0 && inlineOption && (
+      {!isV4 && !v3PanelOpen && unwrappedItems.length > 0 && inlineOption && (
         <div className={`${v1Styles.itemGroup} ${styles.inlineStep}`}>
           {inlineHeader(handleInlineBack)}
 
           <div className={styles.inlinePicker}>
+            {/* V3: tick every item to wrap in this packaging, then Next. */}
             <ItemPicker
               items={selectableItemsFor(inlineOption)}
-              selectedItemId={draft?.itemId ?? null}
+              selectedItemId={null}
+              selectedItemIds={v3SelectedIds}
               exclusionNote={excludedItemsNote(inlineOption, unwrappedItems)}
               icons={{ CheckmarkIcon, WarningIcon }}
-              mode="action"
+              mode="checkbox"
               gridClassName={styles.itemChoiceGroupInline}
-              onSelect={itemId => handleInlineItemSelect(inlineOption, itemId)}
+              onSelect={toggleV3Item}
+              layout={pickerLayout}
+              onSelectAll={setV3SelectedIds}
             />
+          </div>
+
+          <div className={`${styles.inlineActions} ${styles.inlineActionsEnd}`}>
+            <Button
+              variant="primary"
+              disabled={v3SelectedIds.length === 0}
+              onClick={() => openV3Multi(inlineOption)}
+            >
+              {v3SelectedIds.length > 1 ? `Next (${v3SelectedIds.length})` : 'Next'}
+            </Button>
           </div>
         </div>
       )}
 
-      {!isV4 && unwrappedItems.length > 0 && !inlineOption && (
+      {!isV4 && !v3PanelOpen && unwrappedItems.length > 0 && !inlineOption && (
         <div className={v1Styles.itemGroup}>
           <h3 className={v1Styles.itemGroupTitle}>{packagingTitle}</h3>
           {optionCards}
@@ -530,7 +637,7 @@ export function GiftingSection({
               tabIndex={-1}
               className={`${styles.inlineStack} ${styles.inlineStep} ${styles.inlineBox}`}
             >
-              {inlineHeader(handleInlineBack)}
+              {inlineHeader(handleInlineBack, cancelV4)}
               <div className={styles.inlinePicker}>
                 <ItemPicker
                   items={selectableItemsFor(inlineOption)}
@@ -549,7 +656,7 @@ export function GiftingSection({
         </div>
       )}
 
-      {!isV4 && draft && activeOption && (
+      {!isV4 && !isV3 && draft && activeOption && (
         <GiftPanel
           icons={icons}
           option={activeOption}
@@ -565,6 +672,8 @@ export function GiftingSection({
           /* V3 asked on the page, so changing the item means going back there:
              close the panel and leave the inline question showing. */
           onChangeItem={isV3 && inlineOption ? closeDrawer : undefined}
+          multi={!!draft.itemIds}
+          seedItem={seedItemFields(draft.optionId)}
         />
       )}
 

@@ -20,8 +20,8 @@ import { getBrandFromPathname, BRANDS, BRAND_GIFT_CONFIG, type BrandKey } from '
 import { prefixNavLinks, withBrandPrefix } from '../_config/brandPaths'
 import { DEFAULT_NAV_LINKS, DEFAULT_TOPLINE } from '../_config/siteContent'
 import { getGiftOptions, type BrandGiftOption } from '../_config/giftOptions'
-import { getDemoCartItems, ERROR_PREVIEW_CART_SIZE } from '../_config/demoCart'
-import { oosScenarioCount, readCartSize, readFlow, readGiftingVariant, readIsOosState, readIsOutdatedState, readOosScenario } from '../_config/demoParams'
+import { getDemoBag, ERROR_PREVIEW_CART_SIZE } from '../_config/demoCart'
+import { oosScenarioCount, readCartSize, readFlow, readGiftingVariant, readIsOosState, readIsOutdatedState, readOosScenario, readPickerLayout } from '../_config/demoParams'
 import { getOutdatedPreview, readOutdatedScenario, splitsUnavailable } from '../_config/outdatedPreview'
 import { getBrandFeatures, getFlowConfig, getFlowSteps } from '../_config/flow'
 import { GiftingOptions } from '../_components/cart/GiftingOptions'
@@ -213,19 +213,26 @@ interface AccordionStepProps {
   icon?:             React.ReactNode
   editLabel?:        string
   headerRight?:      React.ReactNode
+  /** Demo: lets a locked step be opened before the steps above it are done. */
+  onOpenLocked?:     () => void
 }
 
-function AccordionStep({ title, stepNumber, isActive, isCompleted, completedSummary, onEdit, children, preTitle, subHeader, icon, editLabel = 'Edit', headerRight }: AccordionStepProps) {
+function AccordionStep({ title, stepNumber, isActive, isCompleted, completedSummary, onEdit, children, preTitle, subHeader, icon, editLabel = 'Edit', headerRight, onOpenLocked }: AccordionStepProps) {
   const prefixedTitle = `${stepNumber}. ${title}`
 
   if (!isActive && !isCompleted) {
     return (
       <div className={styles.accordionStep} data-step={stepNumber}>
         <div className={styles.accordionLockedCard}>
-          <h2 className={styles.accordionLockedTitle}>
-            {prefixedTitle}
-            {icon && <span className={styles.accordionTitleIcon}>{icon}</span>}
-          </h2>
+          <div className={styles.accordionCompletedHeader}>
+            <h2 className={styles.accordionLockedTitle}>
+              {prefixedTitle}
+              {icon && <span className={styles.accordionTitleIcon}>{icon}</span>}
+            </h2>
+            {onOpenLocked && (
+              <button type="button" className={styles.accordionEditBtn} onClick={onOpenLocked}>Open</button>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -300,7 +307,7 @@ function CheckoutItemRow({ item, icons, showGuarantee, onAddGift, gift, unavaila
   if (gift) {
     addOns.push({
       key: 'gift', name: gift.name, price: gift.price,
-      icon: <span className={styles.summaryGiftIcon} aria-hidden="true"><GiftIcon size={24} /></span>,
+      icon: <span className={styles.summaryGiftIcon} aria-hidden="true"><GiftIcon size={16} /></span>,
     })
   }
   if (item.warranty) {
@@ -385,13 +392,14 @@ function CheckoutItemRow({ item, icons, showGuarantee, onAddGift, gift, unavaila
           together rather than in two differently-shaped rows. */}
       {addOns.length > 0 && (
         <div className={styles.summaryGiftRow}>
+          {/* The gift icon leads the line, at the image's left edge. */}
+          {addOns.find(a => a.icon)?.icon}
           <strong className={styles.summaryGiftIncludes}>Includes:</strong>
           <ul className={styles.summaryIncludesList}>
             {addOns.map(addOn => (
               <li key={addOn.key} className={styles.summaryIncludesItem}>
                 <span className={styles.summaryGiftLabel}>
                   {addOn.name}
-                  {addOn.icon}
                 </span>
                 <span className={styles.summaryGiftPrice}>{formatPrice(addOn.price)}</span>
               </li>
@@ -827,10 +835,25 @@ function CheckoutPageInner() {
   // brings them along, and those replace the brand list for that item — so the
   // totals and the summary below must resolve an assignment against the item,
   // not against the brand catalog alone.
+  /**
+   * The line's personalization in one short line, read off the same
+   * `selectedOptions` the order summary's View Details lists. What a shopper
+   * personalised — the song, the names — is what tells two lines of the same
+   * product apart, so those lead; a line without them shows its first two.
+   */
+  const personalizationSummary = (options: CartItem['selectedOptions']): string | undefined => {
+    const filled = (options ?? []).filter(o => o.value && o.value !== '—')
+    if (filled.length === 0) return undefined
+    const personal = ['Song', 'Names/Date', 'Name', 'Names', 'Initials', 'Engraving', 'Text']
+    const lead = filled.filter(o => personal.includes(o.label))
+    return (lead.length > 0 ? lead : filled).slice(0, 2).map(o => `${o.label}: ${o.value}`).join(' · ')
+  }
+
   const giftItems: GiftItem[] = eligibleGiftItems.map(i => ({
     id:          i.id,
     name:        i.name,
     imageUrl:    i.image,
+    details:     personalizationSummary(i.selectedOptions),
     // V2's item cards show it; V1 ignores it.
     price:       i.price,
     giftOptions: i.giftOptions?.map(toGiftOption),
@@ -911,7 +934,17 @@ function CheckoutPageInner() {
     const group = stepGroup(step)
     setCompletedSteps(prev => new Set([...prev, ...group]))
     const next = stepAfter(step)
-    setActiveSteps(next === undefined ? new Set() : new Set(stepGroup(next)))
+    // Steps opened early (demo) and not yet finished stay open; in the normal
+    // order nothing else is active, so this is just the next step.
+    setActiveSteps(prev => {
+      const stillOpen = [...prev].filter(s => !group.includes(s))
+      return new Set([...stillOpen, ...(next === undefined ? [] : stepGroup(next))])
+    })
+  }
+
+  /** Demo: open gifting before Contact & Delivery is filled, leaving it open. */
+  const openGiftingEarly = () => {
+    setActiveSteps(prev => new Set([...prev, GIFTING_STEP]))
   }
 
   const animateAndComplete = (step: number) => {
@@ -1101,7 +1134,7 @@ function CheckoutPageInner() {
     // `?items=` is explicit and the demo controls own it, so this only covers
     // the older shape of the link, where the bag size was left unsaid.
     if (!(isErrorPreview || isOutdatedPreview || isOosPreview) || cartItems.length > 0 || readCartSize(searchParams) !== null) return
-    replaceItems(getDemoCartItems(brand as BrandKey).slice(0, ERROR_PREVIEW_CART_SIZE))
+    replaceItems(getDemoBag(brand as BrandKey, ERROR_PREVIEW_CART_SIZE))
   }, [isErrorPreview, isOutdatedPreview, isOosPreview, cartItems.length, replaceItems, brand, searchParams])
 
   const { DropdownIcon, TooltipIcon, CheckmarkIcon, CheckboxIcon, LockIcon, XIcon, CouponIcon, ShippingIcon, ReturnIcon, WarrantyIcon, ChevronIcon } = icons
@@ -1663,6 +1696,7 @@ function CheckoutPageInner() {
                   isActive={false}
                   isCompleted={isCompleted(GIFTING_STEP)}
                   onEdit={() => editStep(GIFTING_STEP)}
+                  onOpenLocked={openGiftingEarly}
                 >
                   {null}
                 </AccordionStep>
@@ -1681,7 +1715,11 @@ function CheckoutPageInner() {
                   onChange={setGiftAssignments}
                   icons={{ ...giftingIcons, WarningIcon: icons.WarningIcon, ArrowIcon: icons.ArrowIcon }}
                   onGenerateNote={generateGiftNote}
-                  variant={giftingVariant}
+                  /* The V2 and V3 buttons are swapped on purpose: V2 shows the
+                     on-page panel flow (the section's 'v3') and V3 the side
+                     panel flow (its 'v2'). */
+                  variant={giftingVariant === 'v2' ? 'v3' : giftingVariant === 'v3' ? 'v2' : giftingVariant}
+                  pickerLayout={readPickerLayout(searchParams)}
                   footer={giftingContinue}
                 />
               ) : (

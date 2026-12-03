@@ -88,8 +88,56 @@ const LAL_DEMO_CART_ITEMS: CartItem[] = LAL_CART_PRODUCT_IDS.map(id => {
   }
 })
 
+/**
+ * LAL's 2-item bag: the same product twice — same name, same SKU — personalised
+ * differently. It is the case the per-item note can't settle on its own (both
+ * lines offer the same note), so gifting falls back to the jewelry-style flow
+ * and each line has to be told apart by its personalization.
+ *
+ * Labels are the Music Memories customizer's own, in its order, so the order
+ * summary's View Details reads exactly as a real line would.
+ */
+const LAL_MUSIC_MEMORIES = lalProducts.find(p => p.id === 17)!
+
+const lalMusicMemoriesLine = (
+  suffix: string,
+  options: { song: string; artist: string; memory: string; names: string; color: string },
+): CartItem => ({
+  id:             `demo-lal-17-${suffix}`,
+  name:           LAL_MUSIC_MEMORIES.name,
+  price:          LAL_MUSIC_MEMORIES.priceInCents ?? 0,
+  image:          LAL_MUSIC_MEMORIES.image,
+  isPersonalized: true,
+  giftOptions:    [LAL_GIFT_NOTES[17]],
+  selectedOptions: [
+    { label: 'Song',       value: options.song },
+    { label: 'Artist',     value: options.artist },
+    { label: 'Memory',     value: options.memory },
+    { label: 'Names/Date', value: options.names },
+    { label: 'Color',      value: options.color },
+    { label: 'Size',       value: 'S – 12" x 16"' },
+    { label: 'Frame',      value: 'Metal' },
+  ],
+})
+
+const LAL_DUPLICATE_PAIR: CartItem[] = [
+  lalMusicMemoriesLine('a', {
+    song: 'Perfect', artist: 'Ed Sheeran', memory: 'Our first dance',
+    names: 'Emma & Noah · 06.14.2019', color: 'Purple',
+  }),
+  lalMusicMemoriesLine('b', {
+    song: 'A Thousand Years', artist: 'Christina Perri', memory: 'Our wedding song',
+    names: 'Mom & Dad · 09.02.1995', color: 'Blue',
+  }),
+]
+
 const DEMO_CART_BY_BRAND: Partial<Record<BrandKey, CartItem[]>> = {
   lal: LAL_DEMO_CART_ITEMS,
+}
+
+/** Bags that differ by size rather than being the first N of the list. */
+const DEMO_CART_BY_BRAND_AND_SIZE: Partial<Record<BrandKey, Record<number, CartItem[]>>> = {
+  lal: { 2: LAL_DUPLICATE_PAIR },
 }
 
 /** The demo bag for a brand. Brands without one of their own share the default. */
@@ -97,8 +145,13 @@ export function getDemoCartItems(brand: BrandKey): CartItem[] {
   return DEMO_CART_BY_BRAND[brand] ?? DEMO_CART_ITEMS
 }
 
+/** The demo bag of a given size: a size-specific bag if the brand has one, else the first N. */
+export function getDemoBag(brand: BrandKey, size: number): CartItem[] {
+  return DEMO_CART_BY_BRAND_AND_SIZE[brand]?.[size] ?? getDemoCartItems(brand).slice(0, size)
+}
+
 const ALL_DEMO_ITEM_IDS = new Set(
-  [...DEMO_CART_ITEMS, ...LAL_DEMO_CART_ITEMS].map(item => item.id),
+  [...DEMO_CART_ITEMS, ...LAL_DEMO_CART_ITEMS, ...LAL_DUPLICATE_PAIR].map(item => item.id),
 )
 
 /**

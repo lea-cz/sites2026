@@ -27,6 +27,22 @@ export const STATE_PARAM           = 'state'
 /** Cart sizes the demo can be switched between. */
 export const DEMO_CART_SIZES = [1, 2, 3] as const
 
+/** Gifting V2's "Which items" step: layout alternatives for comparison. */
+export const PICKER_LAYOUT_PARAM = 'picker'
+export const PICKER_LAYOUTS = ['cards', 'rows', 'tiles', 'all'] as const
+export type PickerLayoutKey = (typeof PICKER_LAYOUTS)[number]
+export const PICKER_LAYOUT_LABELS: Record<PickerLayoutKey, string> = {
+  cards: 'Cards (scroll)',
+  rows:  'Rows',
+  tiles: 'Tiles',
+  all:   'Select all',
+}
+
+export function readPickerLayout(params: { get(key: string): string | null }): PickerLayoutKey {
+  const raw = params.get(PICKER_LAYOUT_PARAM)?.toLowerCase()
+  return PICKER_LAYOUTS.includes(raw as PickerLayoutKey) ? (raw as PickerLayoutKey) : 'rows'
+}
+
 /** The warranty add-on — hidden, or one of its two designs — owned by the floating cart's control. */
 export const WARRANTY_VARIANTS = ['hidden', 'v1', 'v2'] as const
 

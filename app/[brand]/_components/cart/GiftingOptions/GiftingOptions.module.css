@@ -132,6 +132,20 @@
   color: var(--colors-text);
 }
 
+/* Saved row: the packaging an item gets, behind a small gift icon. Type comes
+   from .optionCardName, which it is paired with. */
+.assignedGiftLine {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+}
+
+.assignedGiftIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--colors-text);
+}
+
 .optionCardDescription {
   font-family: var(--typography-rules-text3-font-family);
   font-size:   var(--typography-rules-text3-font-size);
@@ -685,6 +699,171 @@
   font-family: var(--typography-rules-text1-font-family);
   font-size:   var(--typography-rules-text1-font-size);
   line-height: var(--typography-rules-text1-line-height);
+}
+
+/* ─── Inline panel — the drawer's content expanded in place in the step ────────
+   Same blocks as the drawer; only the chrome differs (no overlay, no slide). */
+
+.inlinePanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--colors-background);
+  color: var(--colors-text);
+  scroll-margin-top: calc(var(--sticky-top, 0px) + var(--spacing-md));
+}
+
+.inlinePanel:focus {
+  outline: none;
+}
+
+.inlinePanelBody {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--spacing-sm) var(--spacing-sm) 0;
+}
+
+.inlinePanelItem {
+  margin: 0 0 var(--spacing-sm);
+  font-family:    var(--typography-rules-text1-font-family);
+  font-size:      var(--typography-rules-text1-font-size);
+  line-height:    var(--typography-rules-text1-line-height);
+  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
+  color: var(--colors-text-secondary);
+}
+
+/* Close sits in the panel's top-right corner, like the drawer's. */
+.inlinePanelClose {
+  position: absolute;
+  top: var(--spacing-xs);
+  right: var(--spacing-xs);
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--colors-text);
+  transition: opacity var(--transition-fast);
+}
+
+.inlinePanelClose:hover {
+  opacity: 0.6;
+}
+
+/* Keep the option's copy clear of the close button. */
+.inlinePanel .optionBlockText {
+  padding-right: var(--spacing-xl);
+}
+
+.inlinePanelFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  border-top: var(--border-width) solid var(--border-color);
+}
+
+@media (min-width: 768px) {
+  .inlinePanelBody {
+    padding: var(--spacing-md) var(--spacing-md) 0;
+  }
+
+  .inlinePanelFooter {
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+}
+
+.inlinePanelPriceEach {
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  font-weight: var(--typography-rules-text3-font-weight, normal);
+  color: var(--colors-text-secondary);
+}
+
+/* One item's block inside the inline panel: header, then its own fields. */
+.inlineItemBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.inlineItemHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-sm);
+  background: var(--colors-surface-primary);
+}
+
+.inlineItemThumb,
+.inlineItemBoxThumb {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--product-image-background-blend, var(--colors-background));
+}
+
+.inlineItemThumbImage {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.inlineItemText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inlineItemCount {
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text-secondary);
+}
+
+.inlineItemName {
+  font-family: var(--typography-rules-text2-font-family);
+  font-size:   var(--typography-rules-text2-font-size);
+  line-height: var(--typography-rules-text2-line-height);
+  font-weight: var(--typography-rules-text2-font-weight, normal);
+  color: var(--colors-text);
+}
+
+.inlineItemBox {
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text);
+}
+
+/* Inline, the thumbnail shares the step's width with the copy, so it is smaller
+   on phones than in the full-width sheet. */
+@media (max-width: 767px) {
+  .inlinePanel .optionBlockThumb {
+    flex-basis: 112px;
+    width: 112px;
+    height: 112px;
+  }
 }
 
 /* ─── Info panel chrome — mirrors QuickAddPanel (the product page's own panel) ──
@@ -1282,7 +1461,7 @@
   display: grid;
   grid-auto-flow: column;
   /* Three cards and the edge of a fourth, gaps accounted for. */
-  grid-auto-columns: calc((100% - 2.5 * var(--spacing-xs)) / 3.5);
+  grid-auto-columns: calc((100% - 2.5 * var(--spacing-xs)) / 3.5 * 0.8);
   gap: var(--spacing-xs);
   overflow-x: auto;
   scroll-snap-type: x proximity;
@@ -1297,7 +1476,7 @@
 /* Under ~3 cards the row has slack, and stretched cards look like a different
    component. They keep their width and sit left instead. */
 .itemCardRow:has(> :nth-child(-n + 3):last-child) {
-  grid-auto-columns: minmax(0, calc((100% - 2.5 * var(--spacing-xs)) / 3.5));
+  grid-auto-columns: minmax(0, calc((100% - 2.5 * var(--spacing-xs)) / 3.5 * 0.8));
   justify-content: start;
 }
 
@@ -1368,7 +1547,6 @@
   gap: var(--spacing-xxxs);
   padding: var(--spacing-xs);
 }
-
 /* The chosen card's packaging, across the full width beneath the row — a card
    in a scroller has no room to open underneath itself. */
 .optionsForItem {
@@ -1393,7 +1571,7 @@
 @media (max-width: 767px) {
   .itemCardRow,
   .itemCardRow:has(> :nth-child(-n + 3):last-child) {
-    grid-auto-columns: calc((100% - 1.5 * var(--spacing-xs)) / 2.5);
+    grid-auto-columns: calc((100% - 1.5 * var(--spacing-xs)) / 2.5 * 0.8);
   }
 }
 
@@ -1417,7 +1595,7 @@
   display: grid;
   grid-auto-flow: column;
   /* The item cards' measure, so the two rows line up down the column. */
-  grid-auto-columns: calc((100% - 2.5 * var(--spacing-xs)) / 3.5);
+  grid-auto-columns: calc((100% - 2.5 * var(--spacing-xs)) / 3.5 * 0.9);
   justify-content: start;
   gap: var(--spacing-xs);
   padding-bottom: var(--spacing-xxs);
@@ -1458,7 +1636,18 @@
 }
 
 @media (max-width: 767px) {
+  /* Phones: three options fit across the column with no sideways scroll. */
   .optionRow {
-    grid-auto-columns: calc((100% - 1.5 * var(--spacing-xs)) / 2.5);
+    grid-auto-columns: calc((100% - 2 * var(--spacing-xs)) / 3);
   }
+}
+
+/* A line's personalization under its name ("Song: Perfect · Names/Date: …"):
+   what tells two lines of the same product apart. */
+.itemDetails {
+  display: block;
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text-secondary);
 }

@@ -364,6 +364,27 @@
   margin-bottom: var(--spacing-xxs);
 }
 
+/* V4's close, matching V1's inline panel: the far right of the Back row. */
+.inlineClose {
+  order: 2;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--colors-text);
+  transition: opacity var(--transition-fast);
+}
+
+.inlineClose:hover {
+  opacity: 0.6;
+}
+
 /* Arrow and word are one button, so either is a hit target. */
 .inlineBack {
   appearance: none;
@@ -520,4 +541,208 @@
 
 .inlineActionsEnd {
   justify-content: flex-end;
+}
+
+/* ── Item picker: demo layout alternatives (V2's "Which items" step) ──────────
+   All sized so a three-item bag fits on one phone screen. Each item is a
+   native checkbox inside its label; the input is visually hidden, the round
+   mark is the visible state, and the label is the hit area. */
+
+.altInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.altMark {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--colors-background);
+  color: var(--colors-text-inverse);
+}
+
+.altMarkOn {
+  background: var(--colors-text);
+  border-color: var(--colors-text);
+}
+
+.altImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  mix-blend-mode: multiply;
+}
+
+.altSelected {
+  border-color: var(--colors-text);
+}
+
+/* Keyboard focus lands on the hidden input; ring its label instead. */
+.altRow:has(.altInput:focus-visible),
+.altTile:has(.altInput:focus-visible),
+.altAll:has(.altInput:focus-visible) {
+  outline: 2px solid var(--colors-text);
+  outline-offset: 2px;
+}
+
+/* Rows: check, photo, name, price — the order summary's line, made pickable. */
+.altRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xxs);
+}
+
+.altRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xxs) var(--spacing-xs);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.altRowThumb {
+  flex: 0 0 auto;
+  /* The order summary's 80px photo, so the piece is recognisable at a glance. */
+  width: 80px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--colors-card-image-bg);
+}
+
+.altRowName {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--typography-rules-text1-font-family);
+  font-size:   var(--typography-rules-text1-font-size);
+  line-height: var(--typography-rules-text1-line-height);
+  color: var(--colors-text);
+}
+
+.altRowPrice {
+  flex: 0 0 auto;
+  font-family: var(--typography-rules-text2-font-family);
+  font-size:   var(--typography-rules-text2-font-size);
+  line-height: var(--typography-rules-text2-line-height);
+  font-weight: var(--typography-rules-text2-font-weight, normal);
+  color: var(--colors-text);
+}
+
+/* Tiles: three square photos across, the short name beneath. */
+.altTiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-xs);
+}
+
+.altTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.altTileMedia {
+  position: relative;
+  aspect-ratio: 1;
+  background-color: var(--colors-card-image-bg);
+}
+
+.altTileMark {
+  position: absolute;
+  top: var(--spacing-xxs);
+  right: var(--spacing-xxs);
+}
+
+.altTileName {
+  padding: var(--spacing-xxs);
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text);
+}
+
+/* Select all: one line that wraps the whole bag, the rows beneath it. */
+.altAllWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.altAll {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--colors-surface-primary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.altAllText {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--typography-rules-text2-font-family);
+  font-size:   var(--typography-rules-text2-font-size);
+  line-height: var(--typography-rules-text2-line-height);
+  font-weight: var(--typography-rules-text2-font-weight, normal);
+  color: var(--colors-text);
+}
+
+.altAllStack {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.altAllStackItem {
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 2px solid var(--colors-background);
+  border-radius: var(--radius-full);
+  background-color: var(--colors-card-image-bg);
+}
+
+.altAllStackItem + .altAllStackItem {
+  margin-left: calc(-1 * var(--spacing-xs));
+}
+
+.altAllOr {
+  margin: 0;
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text-secondary);
+}
+
+/* A line's personalization under its name ("Song: Perfect · Names/Date: …"):
+   what tells two lines of the same product apart. */
+.itemDetails {
+  display: block;
+  font-family: var(--typography-rules-text3-font-family);
+  font-size:   var(--typography-rules-text3-font-size);
+  line-height: var(--typography-rules-text3-line-height);
+  color: var(--colors-text-secondary);
 }

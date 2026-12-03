@@ -128,6 +128,14 @@
   gap: var(--spacing-xxs);
 }
 
+/* Mobile strip: the controls wrap to a second line instead of running off
+   both edges of a narrow screen. */
+.demoBar .demoControls {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
 .scenarioMenu {
   position: relative;
   display: inline-flex;
@@ -304,6 +312,38 @@
 .cartSizeToggle button:focus-visible {
   outline: 2px solid var(--colors-text);
   outline-offset: 2px;
+}
+
+/* Gifting version note: a small dark bubble under the button, on hover or
+   keyboard focus. */
+.variantTip {
+  position: absolute;
+  top: calc(100% + var(--spacing-xs));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-tooltip);
+  width: max-content;
+  max-width: 220px;
+  padding: var(--spacing-xxs) var(--spacing-xs);
+  border-radius: var(--radius-sm);
+  background: var(--colors-text);
+  color: var(--colors-text-inverse);
+  box-shadow: var(--shadow-sm);
+  white-space: normal;
+  text-align: center;
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition-fast);
+}
+
+.cartSizeToggle button:hover .variantTip,
+.cartSizeToggle button:focus-visible .variantTip {
+  opacity: 1;
+  visibility: visible;
 }
 
 /* Separates the cart-size steps from the error-state preview. Horizontal
@@ -658,7 +698,38 @@
   color: var(--colors-text);
 }
 
+/* Mobile checkout: the chip that shows or hides the demo strip. It takes the
+   bar's empty left corner, opposite the brand switcher. */
+.demoToggle {
+  display: none;
+}
+
 @media (max-width: 1023px) {
+  .demoToggle {
+    position: absolute;
+    left: var(--spacing-sm);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: var(--z-cart);
+    display: inline-flex;
+    align-items: center;
+    padding: var(--spacing-xxxs) var(--spacing-xs);
+    border: var(--border-width) solid var(--demo-chip-border, var(--border-color));
+    border-radius: var(--radius-full);
+    background: var(--demo-chip-background, var(--colors-surface-primary));
+    color: var(--colors-text);
+    cursor: pointer;
+    white-space: nowrap;
+    font-family:    var(--typography-rules-text3-font-family);
+    font-size:      var(--typography-rules-text3-font-size);
+    line-height:    var(--typography-rules-text3-line-height);
+  }
+
+  .demoToggle:focus-visible {
+    outline: 2px solid var(--colors-text);
+    outline-offset: 2px;
+  }
+
   .checkoutBarInner {
     min-height: 0;
     padding-bottom: 0;

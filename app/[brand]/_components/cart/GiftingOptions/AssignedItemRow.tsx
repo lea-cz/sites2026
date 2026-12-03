@@ -2,7 +2,10 @@
 
 import type React from 'react'
 import {
+  cdnImage,
+  cdnSrcSet,
   formatPrice,
+  OPTION_IMAGE_WIDTH,
   type CartItem,
   type DesignOption,
   type GiftAssignment,
@@ -43,18 +46,19 @@ interface AssignedItemRowProps {
 export function AssignedItemRow({
   item, option, assignment, icons, designs, onEdit, onRemove, expanded,
 }: AssignedItemRowProps) {
-  const { TrashCanIcon } = icons
+  const { TrashCanIcon, GiftIcon } = icons
 
-  // The saved card shows the design the shopper actually picked, not the
-  // option's generic packshot — that is the thing being posted.
+  // The saved row is the item, wrapped: its own photo and name lead, so each
+  // row is told apart by the piece rather than by identical box packshots.
+  // The packaging it gets is the line beneath, marked with the gift icon.
   const design = designs.find(d => d.key === assignment.design)
-  const imageUrl = (option.designs && design?.image) || option.imageUrl
 
   const row = (
     <>
       <span className={styles.optionCardImageWrap}>
         <img
-          src={imageUrl}
+          src={cdnImage(item.imageUrl, OPTION_IMAGE_WIDTH)}
+          srcSet={cdnSrcSet(item.imageUrl, OPTION_IMAGE_WIDTH)}
           alt=""
           aria-hidden="true"
           className={styles.optionCardImage}
@@ -62,10 +66,16 @@ export function AssignedItemRow({
       </span>
 
       <span className={styles.optionCardBody}>
-        {/* The packaging leads now that it is chosen; the piece it wraps is the
-            supporting line. */}
-        <span className={styles.optionCardName}>{option.name}</span>
-        <span className={styles.optionCardDescription}>Added for {item.name}</span>
+        {/* The kit leads, with the gift icon; the piece it wraps is beneath. */}
+        <span className={`${styles.optionCardName} ${styles.assignedGiftLine}`}>
+          <span className={styles.assignedGiftIcon} aria-hidden="true"><GiftIcon size={16} /></span>
+          <span>
+            {option.name}
+            {option.designs && design ? ` · ${design.label}` : ''}
+          </span>
+        </span>
+        <span className={styles.optionCardDescription}>{item.name}</span>
+        {item.details && <span className={styles.itemDetails}>{item.details}</span>}
         <span className={styles.optionCardPrice}>{formatPrice(option.price)}</span>
       </span>
 

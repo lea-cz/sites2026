@@ -41,6 +41,12 @@ export interface CartItem {
   name:     string
   imageUrl: string
   /**
+   * A short personalization summary ("Song: Perfect · Names/Date: Emma & Noah"),
+   * shown under the name wherever the section lists items — what tells two
+   * lines of the same product apart.
+   */
+  details?: string
+  /**
    * The item's own gift options. When present they replace the brand list for
    * this item; when absent the brand list applies, so a shared catalog is
    * simply the case where nothing is supplied here.
@@ -63,6 +69,27 @@ export function optionsForItem(item: CartItem, brandOptions: GiftOption[]): Gift
  */
 export function areOptionsItemBound(items: CartItem[]): boolean {
   return items.length > 0 && items.every(i => (i.giftOptions?.length ?? 0) > 0)
+}
+
+/**
+ * Every item brings its own options, but they are the same options — e.g. two
+ * lines of the same product, personalised differently. A card then no longer
+ * names one item, so the section runs the shared-catalog (jewelry) flow over
+ * those options and asks which items, while still calling them notes.
+ */
+export function areOptionsShared(items: CartItem[]): boolean {
+  if (items.length < 2 || !areOptionsItemBound(items)) return false
+  const key = (i: CartItem) => i.giftOptions!.map(o => o.id).sort().join('|')
+  return items.every(i => key(i) === key(items[0]))
+}
+
+/**
+ * What the section works from: the shared options when the items all offer
+ * the same ones, otherwise the brand catalog (an item's own options still
+ * override it per item).
+ */
+export function effectiveOptions(items: CartItem[], brandOptions: GiftOption[]): GiftOption[] {
+  return areOptionsShared(items) ? items[0].giftOptions! : brandOptions
 }
 
 /** Resolves an option id against the pool that actually applies to the item. */
@@ -101,6 +128,26 @@ export interface GiftingIcons {
   TrashCanIcon:  React.ComponentType<IconProps>
   PlusMinusIcon: React.ComponentType<IconProps>
 }
+
+/**
+ * A CDN image asked for at the size it is shown, instead of a full-size
+ * original shrunk ~10x by the browser, which renders soft. The brand CDNs
+ * resize on `?w=`; any other URL is returned unchanged.
+ */
+export function cdnImage(url: string, width: number): string {
+  if (!/^https:\/\/cdn\.[a-z]+\.com\//.test(url) || /[?&]w=/.test(url)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}w=${width}`
+}
+
+/** `srcSet` for a CDN image shown at about `width` CSS pixels: 1x and 2x. */
+export function cdnSrcSet(url: string, width: number): string | undefined {
+  const one = cdnImage(url, width)
+  if (one === url) return undefined
+  return `${one} 1x, ${cdnImage(url, width * 2)} 2x`
+}
+
+/** Option card images show at up to ~130px; ask for that, not the 1000px original. */
+export const OPTION_IMAGE_WIDTH = 160
 
 export function formatPrice(cents: number): string {
   const dollars = cents / 100

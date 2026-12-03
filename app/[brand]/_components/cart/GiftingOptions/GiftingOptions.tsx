@@ -5,11 +5,14 @@ import type React from 'react'
 import { AssignedItemRow } from './AssignedItemRow'
 import { GiftItemList } from './GiftItemList'
 import { GiftOptionCard } from './GiftOptionCard'
-import { GiftingDrawer } from './GiftingDrawer'
+import { GiftingInlinePanel } from './GiftingInlinePanel'
 import { RemoveGiftDialog } from './RemoveGiftDialog'
+import type { GiftDraft } from './GiftItemFields'
 import {
   areOptionsItemBound,
+  areOptionsShared,
   availabilityNote,
+  effectiveOptions,
   findOptionForItem,
   optionsForItem,
   upsertAssignment,
@@ -41,38 +44,43 @@ interface GiftingOptionsProps {
 }
 
 /**
- * Both entry paths settle the item and the packaging before the panel opens,
- * so the panel never has to ask — it goes straight to configuration.
+ * Every entry path settles the items and the packaging before the panel opens,
+ * so the panel never has to ask — it goes straight to configuration, with one
+ * draft per item.
  */
-interface DrawerState {
+interface PanelState {
   optionId: string
-  itemId:   string
-  note:     string
-  /** Chosen design key. Seeded to the first design when the option has them. */
-  design:   string | null
-  pname:    string
-  photo:    boolean
+  /** Cart order. */
+  itemIds:  string[]
+  drafts:   Record<string, GiftDraft>
 }
 
 export function GiftingOptions({
-  options, items, assignments, icons, designs, onChange, onGenerateNote, stepNumber, footer,
+  options: brandOptions, items, assignments, icons, designs, onChange, onGenerateNote, stepNumber, footer,
 }: GiftingOptionsProps) {
+  // Two lines of the same product offer the same notes: run the shared flow over them.
+  const options = effectiveOptions(items, brandOptions)
   const { GiftIcon, CheckmarkIcon } = icons
 
-  const [drawer, setDrawer] = useState<DrawerState | null>(null)
+  const [panel, setPanel] = useState<PanelState | null>(null)
+  // Items ticked in the multi-item list. Lives here so Cancel returns to them.
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   // Removal is confirmed rather than immediate whenever a note would be lost.
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
-  // Restores focus to whatever opened the drawer.
+  // Restores focus to whatever opened the panel.
   const triggerRef = useRef<HTMLElement | null>(null)
 
   // A one-item bag has no item to choose, so packaging leads. Two or more and
-  // the bag leads instead: the shopper says which piece before anything else.
+  // the bag leads instead: the shopper says which pieces before anything else.
   const isMultiItem = items.length > 1
 
   // Every item brings its own options, so each card already stands for one item
   // and there is never a choice of item left to make — at any cart size. The
   // section reads this off the data; it never asks which brand it is rendering.
-  const optionsAreItemBound = areOptionsItemBound(items)
+  // Flow: every card stands for one item — not when the items share their options.
+  const optionsAreItemBound = areOptionsItemBound(items) && !areOptionsShared(items)
+  // Wording: notes whenever the options come from the items, shared or not.
+  const isNote = areOptionsItemBound(items)
   const step = stepNumber ?? 3
 
   /** The options that actually apply to an item. */
@@ -81,32 +89,37 @@ export function GiftingOptions({
   const findOption = (itemId: string, optionId: string) =>
     findOptionForItem(items, options, itemId, optionId)
 
-  const noteFor = (itemId: string) => assignments.find(a => a.itemId === itemId)?.note ?? ''
-
   /** Designs are cosmetic, so the first one is a safe default and saves a click. */
   const defaultDesign = (option: GiftOption | null | undefined) =>
     option?.designs ? designs[0]?.key ?? null : null
 
-  const closeDrawer = useCallback(() => {
-    setDrawer(null)
+  /** What the panel starts with for an item: its saved gift when it is the same
+   *  packaging, otherwise a fresh draft that still keeps any note written. */
+  const draftFor = (itemId: string, optionId: string): GiftDraft => {
+    const option   = findOption(itemId, optionId)
+    const existing = assignments.find(a => a.itemId === itemId)
+    const same     = existing?.optionId === optionId
+    return {
+      note:   existing?.note ?? '',
+      design: same ? existing!.design : defaultDesign(option),
+      pname:  same ? existing!.pname  : '',
+      photo:  same ? existing!.photo  : false,
+    }
+  }
+
+  const closePanel = useCallback(() => {
+    setPanel(null)
     triggerRef.current?.focus()
     triggerRef.current = null
   }, [])
 
-  const openPanel = (itemId: string, optionId: string, trigger: HTMLElement | null) => {
+  const openPanel = (itemIds: string[], optionId: string, trigger: HTMLElement | null) => {
     if (trigger) triggerRef.current = trigger
-
-    const option   = findOption(itemId, optionId)
-    const existing = assignments.find(a => a.itemId === itemId)
-
-    setDrawer({
+    const ordered = items.map(i => i.id).filter(id => itemIds.includes(id))
+    setPanel({
       optionId,
-      itemId,
-      // Re-wrapping an item keeps whatever note was already written for it.
-      note:   existing?.note ?? noteFor(itemId),
-      design: existing?.optionId === optionId ? existing.design : defaultDesign(option),
-      pname:  existing?.optionId === optionId ? existing.pname  : '',
-      photo:  existing?.optionId === optionId ? existing.photo  : false,
+      itemIds: ordered,
+      drafts: Object.fromEntries(ordered.map(id => [id, draftFor(id, optionId)])),
     })
   }
 
@@ -114,36 +127,43 @@ export function GiftingOptions({
   const handleSelectOption = (option: GiftOption, trigger: HTMLElement | null) => {
     const only = items[0]
     if (!only) return
-    openPanel(only.id, option.id, trigger)
+    openPanel([only.id], option.id, trigger)
   }
 
   const handleEdit = (assignment: GiftAssignment) => {
     triggerRef.current = document.activeElement as HTMLElement | null
-    setDrawer({
+    setPanel({
       optionId: assignment.optionId,
-      itemId:   assignment.itemId,
-      note:     assignment.note,
-      design:   assignment.design,
-      pname:    assignment.pname,
-      photo:    assignment.photo,
+      itemIds:  [assignment.itemId],
+      drafts:   { [assignment.itemId]: {
+        note:   assignment.note,
+        design: assignment.design,
+        pname:  assignment.pname,
+        photo:  assignment.photo,
+      } },
     })
   }
 
+  const updateDraft = (itemId: string, partial: Partial<GiftDraft>) =>
+    setPanel(prev => prev && ({
+      ...prev,
+      drafts: { ...prev.drafts, [itemId]: { ...prev.drafts[itemId], ...partial } },
+    }))
+
   const handleAddToBag = () => {
-    if (!drawer) return
+    if (!panel) return
     // Lifted state must be updated from the handler, never inside a setState
     // updater — React runs updaters during render.
-    onChange(upsertAssignment(assignments, {
-      itemId:   drawer.itemId,
-      optionId: drawer.optionId,
-      note:     drawer.note,
-      design:   drawer.design,
-      pname:    drawer.pname,
-      photo:    drawer.photo,
-    }))
+    let next = assignments
+    for (const itemId of panel.itemIds) {
+      const d = panel.drafts[itemId]
+      next = upsertAssignment(next, { itemId, optionId: panel.optionId, ...d })
+    }
+    onChange(next)
+    setSelectedIds(prev => prev.filter(id => !panel.itemIds.includes(id)))
     // Adding closes the panel; the list is where the result is seen, and Edit
-    // reopens the panel for changes.
-    closeDrawer()
+    // reopens it for changes.
+    closePanel()
   }
 
   const removeAssignment = (itemId: string) =>
@@ -159,12 +179,8 @@ export function GiftingOptions({
     else removeAssignment(itemId)
   }
 
-  const activeOption = drawer
-    ? findOption(drawer.itemId, drawer.optionId)
-    : null
-  const activeItem = drawer
-    ? items.find(i => i.id === drawer.itemId) ?? null
-    : null
+  const panelItems  = panel ? items.filter(i => panel.itemIds.includes(i.id)) : []
+  const panelOption = panel && panelItems[0] ? findOption(panelItems[0].id, panel.optionId) : null
 
   const wrappedCount = items.filter(i => assignments.some(a => a.itemId === i.id)).length
 
@@ -190,9 +206,8 @@ export function GiftingOptions({
         <h2 id="gifting-options-heading" className={styles.heading}>
           {/* What is on offer, read off the options themselves: item-bound
               options are a note card cut to that product, not packaging the
-              brand stocks. Any brand whose options move that way gets this
-              heading without a change here. */}
-          {`${step}. ${optionsAreItemBound ? 'Add Gift Note' : 'Add Gift Packaging'}`}
+              brand stocks. */}
+          {`${step}. ${isNote ? 'Add Gift Note' : 'Add Gift Packaging'}`}
           <span className={styles.headingIcon} aria-hidden="true"><GiftIcon size={32} /></span>
         </h2>
 
@@ -203,10 +218,7 @@ export function GiftingOptions({
             <span className={styles.wrapCountCheck} aria-hidden="true">
               <CheckmarkIcon size={16} />
             </span>
-            {/* Names what was actually added. Read off the options, like the
-                heading above it — a brand whose options are notes rather than
-                packaging says so here too. */}
-            {optionsAreItemBound
+            {isNote
               ? (isMultiItem
                   ? `Gift note added to ${wrappedCount} of ${items.length} items`
                   : 'Gift note added')
@@ -217,10 +229,25 @@ export function GiftingOptions({
         )}
       </div>
 
-      {optionsAreItemBound ? (
+      {panel && panelOption ? (
+        /* Inline panel: the chosen packaging and one block per item take the
+           place of the options in the step itself. Cancel brings the options
+           back; Add to bag shows the results in the list. */
+        <GiftingInlinePanel
+          icons={icons}
+          designs={designs}
+          option={panelOption}
+          items={panelItems}
+          drafts={panel.drafts}
+          showItemNames={isMultiItem || optionsAreItemBound}
+          onDraftChange={updateDraft}
+          onAddToBag={handleAddToBag}
+          onClose={closePanel}
+          onGenerateNote={onGenerateNote}
+        />
+      ) : optionsAreItemBound ? (
         /* One card per cart item, in cart order — each card is its item, so
-           there is nothing to pick between and no item step to render. A card
-           becomes the assigned row in place once its note is added. */
+           there is nothing to pick between and no item step to render. */
         <ul className={styles.itemStateList}>
           {items.map(item => {
             const assignment = assignments.find(a => a.itemId === item.id)
@@ -250,7 +277,7 @@ export function GiftingOptions({
                   itemName={item.name}
                   icons={icons}
                   onSelect={o => openPanel(
-                    item.id, o.id, document.activeElement as HTMLElement | null)}
+                    [item.id], o.id, document.activeElement as HTMLElement | null)}
                 />
               </li>
             ))
@@ -263,7 +290,8 @@ export function GiftingOptions({
           assignments={assignments}
           icons={icons}
           designs={designs}
-          activeItemId={drawer?.itemId ?? null}
+          selectedIds={selectedIds}
+          onSelectedChange={setSelectedIds}
           onAdd={openPanel}
           onEdit={handleEdit}
           onRemove={handleRequestRemove}
@@ -292,26 +320,6 @@ export function GiftingOptions({
             />
           ))}
         </div>
-      )}
-
-      {drawer && activeOption && (
-        <GiftingDrawer
-          icons={icons}
-          designs={designs}
-          option={activeOption}
-          item={activeItem}
-          note={drawer.note}
-          design={drawer.design}
-          pname={drawer.pname}
-          photo={drawer.photo}
-          onNoteChange={note => setDrawer(prev => prev && ({ ...prev, note }))}
-          onDesignChange={design => setDrawer(prev => prev && ({ ...prev, design }))}
-          onNameChange={pname => setDrawer(prev => prev && ({ ...prev, pname }))}
-          onPhotoChange={photo => setDrawer(prev => prev && ({ ...prev, photo }))}
-          onAddToBag={handleAddToBag}
-          onClose={closeDrawer}
-          onGenerateNote={onGenerateNote}
-        />
       )}
 
       {footer}

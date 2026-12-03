@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
-import { formatPrice, type GiftOption, type GiftingIcons } from './types'
+import { cdnImage, cdnSrcSet, formatPrice, OPTION_IMAGE_WIDTH, type GiftOption, type GiftingIcons } from './types'
 import styles from './GiftingOptions.module.css'
 
 interface GiftOptionCardProps {
@@ -47,7 +47,13 @@ export const GiftOptionCard = forwardRef<HTMLButtonElement, GiftOptionCardProps>
         onClick={() => onSelect(option)}
       >
         <span className={styles.optionCardImageWrap}>
-          <img src={option.imageUrl} alt="" aria-hidden="true" className={styles.optionCardImage} />
+          <img
+            src={cdnImage(option.imageUrl, OPTION_IMAGE_WIDTH)}
+            srcSet={cdnSrcSet(option.imageUrl, OPTION_IMAGE_WIDTH)}
+            alt=""
+            aria-hidden="true"
+            className={styles.optionCardImage}
+          />
         </span>
 
         <span className={styles.optionCardBody}>

@@ -1867,10 +1867,8 @@
   display: flex;
   align-items: baseline;
   gap: var(--spacing-xxs);
-  margin-top: var(--spacing-xs);
-  padding: var(--spacing-xs);
-  border: var(--border-width) solid var(--border-color);
-  border-radius: var(--radius-sm);
+  /* No frame: a quiet line under the item, starting at the image's left edge. */
+  margin-top: var(--spacing-xxs);
 }
 
 .summaryIncludesList {
@@ -1896,23 +1894,23 @@
   align-items: center;
   gap: var(--spacing-xxs);
   min-width: 0;
-  font-family:    var(--typography-rules-text1-font-family);
-  font-size:      var(--typography-rules-text1-font-size);
-  line-height:    var(--typography-rules-text1-line-height);
-  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
-  color: var(--colors-text);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  color: var(--colors-text-secondary);
 }
 
 /* Carried its type from the label span it used to sit inside; now that it
    labels the whole box it has to state the scale itself. */
 .summaryGiftIncludes {
   flex-shrink: 0;
-  font-family:    var(--typography-rules-text1-font-family);
-  font-size:      var(--typography-rules-text1-font-size);
-  line-height:    var(--typography-rules-text1-line-height);
-  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
-  font-weight:    var(--typography-rules-text4-font-weight, 600);
-  color: var(--colors-text);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  color: var(--colors-text-secondary);
 }
 
 .summaryGiftIcon {
@@ -1923,10 +1921,10 @@
 
 .summaryGiftPrice {
   flex-shrink: 0;
-  font-family:    var(--typography-rules-text1-font-family);
-  font-size:      var(--typography-rules-text1-font-size);
-  line-height:    var(--typography-rules-text1-line-height);
-  color: var(--colors-text);
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  color: var(--colors-text-secondary);
 }
 
 /* The plan on a line of its own. The current checkout folds it into the
