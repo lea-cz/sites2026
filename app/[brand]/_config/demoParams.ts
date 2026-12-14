@@ -27,6 +27,31 @@ export const STATE_PARAM           = 'state'
 /** Cart sizes the demo can be switched between. */
 export const DEMO_CART_SIZES = [1, 2, 3] as const
 
+/**
+ * Lime and Lou offers three gifting versions, not four: its V1 and V2 both run
+ * the shared V2 flow (gift note first, on-page panel) and its V3 the shared V3
+ * flow (gift note first, side panel). The URL keeps the button's number; this
+ * maps it to the flow that number means on the brand.
+ */
+const GIFTING_VARIANT_MAP: Record<string, Partial<Record<GiftingVariant, GiftingVariant>>> = {
+  lal: { v1: 'v2', v2: 'v2', v3: 'v3', v4: 'v3' },
+}
+
+/** The switcher's buttons on a brand. */
+export function giftingVariantsFor(brand: string): readonly GiftingVariant[] {
+  return brand === 'lal' ? (['v1', 'v2', 'v3'] as const) : GIFTING_VARIANTS
+}
+
+/** The button a URL variant highlights on a brand (LAL has no V4: it shows as V3). */
+export function giftingButtonFor(brand: string, variant: GiftingVariant): GiftingVariant {
+  return giftingVariantsFor(brand).includes(variant) ? variant : 'v3'
+}
+
+/** The flow a URL variant runs on a brand. */
+export function resolveGiftingVariant(brand: string, variant: GiftingVariant): GiftingVariant {
+  return GIFTING_VARIANT_MAP[brand]?.[variant] ?? variant
+}
+
 /** Gifting V2's "Which items" step: layout alternatives for comparison. */
 export const PICKER_LAYOUT_PARAM = 'picker'
 export const PICKER_LAYOUTS = ['cards', 'rows', 'tiles', 'all'] as const

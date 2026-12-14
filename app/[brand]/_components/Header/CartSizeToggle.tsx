@@ -34,6 +34,9 @@ import {
   PICKER_LAYOUT_LABELS,
   PICKER_LAYOUT_PARAM,
   readPickerLayout,
+  giftingVariantsFor,
+  giftingButtonFor,
+  resolveGiftingVariant,
 } from '../../_config/demoParams'
 import {
   OUTDATED_SCENARIOS,
@@ -178,6 +181,13 @@ const GIFTING_VARIANT_NOTES: Record<string, string> = {
   v4: 'Multiple items cannot be selected',
 }
 
+/** Lime and Lou's own notes: its V1 and V2 share a flow, and its options are notes. */
+const LAL_GIFTING_VARIANT_NOTES: Record<string, string> = {
+  v1: 'Gift note displayed first + inline form',
+  v2: 'Gift note displayed first + inline form',
+  v3: 'Gift note displayed first + panel',
+}
+
 export function CartSizeToggle({ className }: { className?: string }) {
   const { items, replaceItems } = useCart()
   const router       = useRouter()
@@ -252,10 +262,10 @@ export function CartSizeToggle({ className }: { className?: string }) {
       {giftingInCheckout && (
         <div className={className} role="group" aria-label="Gifting variant">
           <span aria-hidden="true">Gifting</span>
-          {GIFTING_VARIANTS.map(key => {
+          {giftingVariantsFor(brand).map(key => {
             // What each version does differently, on hover — only with several
             // items in the bag, which is when the versions actually differ.
-            const tip = count > 1 ? GIFTING_VARIANT_NOTES[key] : undefined
+            const tip = count > 1 ? (brand === 'lal' ? LAL_GIFTING_VARIANT_NOTES : GIFTING_VARIANT_NOTES)[key] : undefined
             const tipId = `${tipIdBase}-${key}`
             return (
               <button
@@ -263,7 +273,7 @@ export function CartSizeToggle({ className }: { className?: string }) {
                 type="button"
                 aria-label={`Show gifting variant ${key.toUpperCase()}`}
                 aria-describedby={tip ? tipId : undefined}
-                aria-pressed={variant === key}
+                aria-pressed={giftingButtonFor(brand, variant) === key}
                 onClick={() => setParams({ [GIFTING_VARIANT_PARAM]: key })}
               >
                 {key.toUpperCase()}
@@ -277,7 +287,7 @@ export function CartSizeToggle({ className }: { className?: string }) {
       )}
 
       {/* ── V2 only, with several items: how "Which items" lays them out ── */}
-      {giftingInCheckout && variant === 'v2' && count > 1 && (
+      {giftingInCheckout && resolveGiftingVariant(brand, variant) === 'v2' && count > 1 && (
         <Dropdown
           label={`Layout: ${PICKER_LAYOUT_LABELS[readPickerLayout(searchParams)]}`}
           title="Item picker layout"

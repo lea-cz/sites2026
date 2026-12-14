@@ -21,7 +21,7 @@ import { prefixNavLinks, withBrandPrefix } from '../_config/brandPaths'
 import { DEFAULT_NAV_LINKS, DEFAULT_TOPLINE } from '../_config/siteContent'
 import { getGiftOptions, type BrandGiftOption } from '../_config/giftOptions'
 import { getDemoBag, ERROR_PREVIEW_CART_SIZE } from '../_config/demoCart'
-import { oosScenarioCount, readCartSize, readFlow, readGiftingVariant, readIsOosState, readIsOutdatedState, readOosScenario, readPickerLayout } from '../_config/demoParams'
+import { oosScenarioCount, readCartSize, readFlow, readGiftingVariant, readIsOosState, readIsOutdatedState, readOosScenario, readPickerLayout, resolveGiftingVariant } from '../_config/demoParams'
 import { getOutdatedPreview, readOutdatedScenario, splitsUnavailable } from '../_config/outdatedPreview'
 import { getBrandFeatures, getFlowConfig, getFlowSteps } from '../_config/flow'
 import { GiftingOptions } from '../_components/cart/GiftingOptions'
@@ -776,7 +776,8 @@ function CheckoutPageInner() {
   /** Payment cannot start while this is true — card, PayPal, Apple Pay, Google Pay. */
   const hasOutdated = outdated.pending.length > 0
 
-  const giftingVariant = readGiftingVariant(searchParams)
+  // The flow behind the button: on Lime and Lou, V1/V2 run the V2 flow and V3 the V3 flow.
+  const giftingVariant = resolveGiftingVariant(brand, readGiftingVariant(searchParams))
   const flow       = readFlow(searchParams)
   const flowConfig = getFlowConfig(flow)
 
