@@ -11,7 +11,9 @@ import * as ibIcons from '@/src/components/icons/ib'
 import { getBrandFromPathname } from '../../_config/brands'
 import { FlowControls } from './FlowControls'
 import { getBrandFeatures, getFlowConfig } from '../../_config/flow'
-import { readFlow, readWarrantyVariant, readCartNoteVariant, displayCartNote, type CartNoteVariant } from '../../_config/demoParams'
+import { readFlow, readWarrantyVariant, readCartNoteVariant, readFcCoupon, displayCartNote, type CartNoteVariant } from '../../_config/demoParams'
+import { FcCouponToggle } from '../Header/FcCouponToggle'
+import { FloatingCartCoupon, COUPON_RATE } from './FloatingCartCoupon'
 import type { BrandKey } from '../../_config/brands'
 import { Button } from '../Button'
 import { StarRating } from '../StarRating'
@@ -408,6 +410,10 @@ export function FloatingCart({
 
   const cartNoteVariant = readCartNoteVariant(searchParams)
 
+  // RES-15838: the cart kept Coupon 1 because it beats the email link's coupon.
+  const fcCoupon       = readFcCoupon(searchParams)
+  const couponDiscount = fcCoupon === 'kept' ? Math.round(subtotal * COUPON_RATE) : 0
+
   const query = searchParams.toString()
   const nextStepHref = `/${brand}/${flowConfig.hasCartPage ? 'cart' : 'checkout'}${query ? `?${query}` : ''}`
   const carePlanImage = CARE_PLAN_IMAGES[brand]
@@ -490,6 +496,7 @@ export function FloatingCart({
           <div className={styles.headerActions}>
             {/* Presenter control: the flow first, its settings folded under it. */}
             <FlowControls brand={brand} onNavigate={onClose} />
+            <FcCouponToggle />
 
             <button
               type="button"
@@ -547,10 +554,16 @@ export function FloatingCart({
 
         {items.length > 0 && (
           <div className={styles.footer}>
+            {fcCoupon === 'kept' && (
+              <FloatingCartCoupon
+                icons={{ CouponIcon: icons.CouponIcon, CheckmarkIcon }}
+                discountLabel={formatPrice(couponDiscount)}
+              />
+            )}
             <div className={styles.totals}>
               <div className={styles.subtotalRow}>
                 <span className={styles.footerLabel}>Subtotal</span>
-                <span className={styles.footerAmount}>{formatPrice(subtotal)}</span>
+                <span className={styles.footerAmount}>{formatPrice(subtotal - couponDiscount)}</span>
               </div>
               <div className={styles.taxRow}>
                 {/* Phase 3 has no bag page to choose shipping on, so this is

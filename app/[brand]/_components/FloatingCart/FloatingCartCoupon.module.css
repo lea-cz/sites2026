@@ -1,0 +1,80 @@
+/* Coupon in the floating cart (RES-15838 mockup): the live "Coupon applied" row
+   and, under it, the "Highest discount applied" notice. */
+
+.coupon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xxs);
+}
+
+/* "Highest discount applied" — no frame: a line of text under the coupon row,
+   styled like the cart page's "You saved 20% with this coupon." message
+   (text3 in the theme's success colour), so every brand follows its own theme. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xxxs);
+  color: var(--colors-success);
+}
+
+.noticeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--spacing-sm);
+  height: var(--spacing-sm);
+}
+
+.noticeText {
+  margin: 0;
+  font-family:    var(--typography-rules-text3-font-family);
+  font-size:      var(--typography-rules-text3-font-size);
+  line-height:    var(--typography-rules-text3-line-height);
+  font-weight:    var(--typography-rules-text3-font-weight, normal);
+  letter-spacing: var(--typography-rules-text3-letter-spacing, normal);
+  text-transform: var(--typography-rules-text3-text-transform, none);
+}
+
+/* The live sites' applied-coupon row, rule for rule as frontend-next's
+   orderSummary .AppliedCoupon (checked on oakandluna.com, Dec 2026): the same
+   on every brand, coloured only by the theme's secondary surface. */
+.appliedRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  padding: var(--spacing-xxs);
+  background: var(--colors-surface-secondary);
+  border-radius: var(--spacing-xxxs);
+}
+
+.appliedLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  font-family:    var(--typography-rules-text1-font-family);
+  font-size:      var(--typography-rules-text1-font-size);
+  line-height:    var(--typography-rules-text1-line-height);
+  font-weight:    var(--typography-rules-text1-font-weight, normal);
+  letter-spacing: var(--typography-rules-text1-letter-spacing, normal);
+  text-transform: var(--typography-rules-text1-text-transform, none);
+  color: var(--colors-text);
+}
+
+.appliedIcon {
+  display: inline-flex;
+  color: var(--colors-success);
+}
+
+.appliedCode {
+  font-family:    var(--typography-rules-text2-font-family);
+  font-size:      var(--typography-rules-text2-font-size);
+  line-height:    var(--typography-rules-text2-line-height);
+  font-weight:    var(--typography-rules-text2-font-weight, normal);
+  letter-spacing: var(--typography-rules-text2-letter-spacing, normal);
+  text-transform: var(--typography-rules-text2-text-transform, none);
+  color: var(--colors-text);
+  text-align: right;
+}
+

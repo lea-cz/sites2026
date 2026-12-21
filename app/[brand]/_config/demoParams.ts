@@ -518,3 +518,22 @@ export function readUspStripStyle(params: ReadableParams): UspStripStyle {
   const raw = params.get(USP_STRIP_PARAM)?.toLowerCase()
   return USP_STRIP_STYLES.find(s => s.value === raw)?.value ?? 'rotate'
 }
+
+/**
+ * Coupon in the floating cart (RES-15838):
+ *  • kept — the shopper came back through an email link (`?c=`) with a second
+ *           coupon, and Coupon 1 stays because it is the higher discount: the
+ *           cart says so under the coupon row
+ * `?fccoupon=off` (the default) leaves the cart without a coupon block.
+ */
+export const FC_COUPON_PARAM = 'fccoupon'
+export const FC_COUPON_VARIANTS = [
+  { value: 'off',     label: 'Off',                    short: 'Off' },
+  { value: 'kept',    label: 'Higher discount kept',   short: 'Kept' },
+] as const
+export type FcCouponVariant = (typeof FC_COUPON_VARIANTS)[number]['value']
+
+export function readFcCoupon(params: ReadableParams): FcCouponVariant {
+  const raw = params.get(FC_COUPON_PARAM)?.toLowerCase()
+  return FC_COUPON_VARIANTS.find(v => v.value === raw)?.value ?? 'off'
+}
