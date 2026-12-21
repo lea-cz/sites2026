@@ -14,6 +14,7 @@ import { getBrandFeatures, getFlowConfig } from '../../_config/flow'
 import { readFlow, readWarrantyVariant, readCartNoteVariant, readFcCoupon, displayCartNote, type CartNoteVariant } from '../../_config/demoParams'
 import { FcCouponToggle } from '../Header/FcCouponToggle'
 import { FloatingCartCoupon, COUPON_RATE } from './FloatingCartCoupon'
+import { useDemoCartSync } from '../../_context/useDemoCartSync'
 import type { BrandKey } from '../../_config/brands'
 import { Button } from '../Button'
 import { StarRating } from '../StarRating'
@@ -382,6 +383,9 @@ export function FloatingCart({
   const icons = BRAND_ICONS[brand]
   const { XIcon, CheckmarkIcon, ChevronIcon } = icons
   const { justAdded, toggleWarranty } = useCart()
+  // `?items=` fills the demo bag on any page, so a shared floating-cart link
+  // opens on a full bag rather than only on the cart and checkout pages.
+  useDemoCartSync()
   const panelRef = useRef<HTMLDivElement>(null)
 
   // Protection-plan details sub-panel — holds the id of the item whose "Details"
